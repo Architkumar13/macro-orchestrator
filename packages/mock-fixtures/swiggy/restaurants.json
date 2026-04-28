@@ -1,0 +1,204 @@
+{
+  "restaurants": [
+    {
+      "id": "rest_001",
+      "name": "Behrouz Biryani",
+      "cuisine": ["North Indian", "Mughlai", "Biryani"],
+      "location": "Sector 17, Vashi, Navi Mumbai",
+      "lat": 19.0747,
+      "lng": 73.0001,
+      "rating": 4.3,
+      "delivery_eta_min": 35,
+      "items": [
+        {"id": "item_001_01", "name": "Murgh Makhani Biryani", "description": "Slow-cooked basmati rice with 250g marinated chicken breast in butter masala, 500g serving", "price_inr": 349, "tags": ["chicken", "high-protein", "non-veg", "biryani"]},
+        {"id": "item_001_02", "name": "Mutton Awadhi Biryani", "description": "Dum-cooked basmati rice with 220g lamb pieces in awadhi spices, 520g serving", "price_inr": 449, "tags": ["mutton", "high-protein", "non-veg", "biryani"]},
+        {"id": "item_001_03", "name": "Subz Biryani Khaas", "description": "Basmati rice with 200g paneer cubes and mixed vegetables, 480g serving", "price_inr": 279, "tags": ["paneer", "vegetarian", "biryani"]},
+        {"id": "item_001_04", "name": "Murgh Boti Tikka Combo", "description": "300g grilled chicken tikka kebabs with mint chutney and onion salad", "price_inr": 369, "tags": ["chicken", "high-protein", "non-veg", "kebab"]},
+        {"id": "item_001_05", "name": "Galouti Kebab Plate", "description": "180g lamb mince kebabs with sheermal bread, 6 pieces", "price_inr": 389, "tags": ["mutton", "high-protein", "non-veg", "kebab"]},
+        {"id": "item_001_06", "name": "Dum Pukht Murgh", "description": "Slow-cooked 200g chicken curry with 2 rotis, 400g serving", "price_inr": 329, "tags": ["chicken", "non-veg", "curry"]},
+        {"id": "item_001_07", "name": "Sheermal Bread Basket", "description": "4 pieces saffron-flavoured flatbread, 200g", "price_inr": 159, "tags": ["bread", "vegetarian"]},
+        {"id": "item_001_08", "name": "Phirni Saffron Pudding", "description": "Traditional rice and milk pudding, 150g", "price_inr": 169, "tags": ["dessert", "vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_002",
+      "name": "The Bowl Company",
+      "cuisine": ["Healthy", "Bowls", "Continental"],
+      "location": "Sector 19, Nerul, Navi Mumbai",
+      "lat": 19.0330,
+      "lng": 73.0297,
+      "rating": 4.5,
+      "delivery_eta_min": 30,
+      "items": [
+        {"id": "item_002_01", "name": "Grilled Chicken Caesar Bowl", "description": "200g grilled chicken breast on romaine lettuce with parmesan and caesar dressing, 400g bowl", "price_inr": 339, "tags": ["chicken", "high-protein", "non-veg", "salad"]},
+        {"id": "item_002_02", "name": "Tandoori Paneer Power Bowl", "description": "180g grilled paneer cubes over quinoa with cherry tomatoes and mint dressing, 380g bowl", "price_inr": 319, "tags": ["paneer", "high-protein", "vegetarian"]},
+        {"id": "item_002_03", "name": "Quinoa Chickpea Power Bowl", "description": "150g cooked quinoa with 120g chickpeas, roasted vegetables and tahini, 380g bowl", "price_inr": 289, "tags": ["high-protein", "vegetarian", "vegan"]},
+        {"id": "item_002_04", "name": "Roasted Salmon Bowl", "description": "150g roasted salmon fillet with brown rice and steamed broccoli, 400g bowl", "price_inr": 549, "tags": ["fish", "high-protein", "non-veg"]},
+        {"id": "item_002_05", "name": "Greek Yogurt Granola Bowl", "description": "200g greek yogurt with granola, mixed berries and honey, 320g bowl", "price_inr": 229, "tags": ["yogurt", "vegetarian", "breakfast"]},
+        {"id": "item_002_06", "name": "Avocado Egg Bowl", "description": "1 sliced avocado with 3 boiled eggs, sourdough croutons and chimichurri, 350g bowl", "price_inr": 309, "tags": ["egg", "high-protein", "vegetarian"]},
+        {"id": "item_002_07", "name": "Beetroot Quinoa Bowl", "description": "150g roasted beetroot with quinoa, feta and walnuts, 380g bowl", "price_inr": 269, "tags": ["vegetarian"]},
+        {"id": "item_002_08", "name": "Chocolate Protein Smoothie", "description": "Whey protein 30g with banana, almond milk and cocoa, 400ml glass", "price_inr": 219, "tags": ["protein", "high-protein", "smoothie", "vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_003",
+      "name": "Faasos",
+      "cuisine": ["Wraps", "Rolls", "Indian"],
+      "location": "Sector 11, CBD Belapur, Navi Mumbai",
+      "lat": 19.0220,
+      "lng": 73.0400,
+      "rating": 4.1,
+      "delivery_eta_min": 25,
+      "items": [
+        {"id": "item_003_01", "name": "Peri Peri Chicken Wrap", "description": "150g grilled chicken with peri peri sauce in a whole-wheat wrap, 280g serving", "price_inr": 189, "tags": ["chicken", "non-veg", "wrap"]},
+        {"id": "item_003_02", "name": "Chicken Tikka Roll Double", "description": "200g chicken tikka with onions in 2 rotis, 320g serving", "price_inr": 229, "tags": ["chicken", "high-protein", "non-veg", "wrap"]},
+        {"id": "item_003_03", "name": "Egg Bhurji Wrap", "description": "Scrambled 3 eggs with spices in a wheat wrap, 250g serving", "price_inr": 159, "tags": ["egg", "non-veg", "wrap"]},
+        {"id": "item_003_04", "name": "Paneer Tikka Roll", "description": "180g paneer tikka with mint chutney in roti wrap, 280g serving", "price_inr": 179, "tags": ["paneer", "vegetarian", "wrap"]},
+        {"id": "item_003_05", "name": "Mutton Kheema Pav", "description": "200g spiced mutton mince with 2 buttered pav buns, 350g serving", "price_inr": 269, "tags": ["mutton", "high-protein", "non-veg"]},
+        {"id": "item_003_06", "name": "Soya Chaap Wrap", "description": "180g grilled soya chunks chaap with mint chutney in wrap, 280g serving", "price_inr": 199, "tags": ["soya", "high-protein", "vegetarian"]},
+        {"id": "item_003_07", "name": "Cheesy Schezwan Veg Wrap", "description": "Mixed vegetables with cheese and schezwan sauce in a wrap, 270g serving", "price_inr": 169, "tags": ["vegetarian", "wrap"]},
+        {"id": "item_003_08", "name": "Chocolate Brownie", "description": "Single fudgy chocolate brownie, 80g", "price_inr": 119, "tags": ["dessert", "vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_004",
+      "name": "Chai Point",
+      "cuisine": ["Breakfast", "Snacks", "Beverages"],
+      "location": "Sector 5, Sanpada, Navi Mumbai",
+      "lat": 19.0550,
+      "lng": 73.0090,
+      "rating": 4.2,
+      "delivery_eta_min": 20,
+      "items": [
+        {"id": "item_004_01", "name": "Masala Omelette with Toast", "description": "3 egg masala omelette with 2 slices of buttered whole-wheat toast, 280g serving", "price_inr": 159, "tags": ["egg", "non-veg", "breakfast"]},
+        {"id": "item_004_02", "name": "Paneer Bhurji Sandwich", "description": "150g spiced paneer crumble in a grilled multigrain sandwich, 280g", "price_inr": 179, "tags": ["paneer", "vegetarian", "breakfast"]},
+        {"id": "item_004_03", "name": "Aloo Paratha with Curd", "description": "2 stuffed potato parathas with 100g curd and pickle, 350g serving", "price_inr": 149, "tags": ["vegetarian", "breakfast"]},
+        {"id": "item_004_04", "name": "Mini Veg Thali", "description": "Dal, mixed vegetable curry, 2 rotis, rice and salad, 450g serving", "price_inr": 219, "tags": ["vegetarian", "thali"]},
+        {"id": "item_004_05", "name": "Chicken Sandwich", "description": "150g shredded chicken with mayo in multigrain bread, 250g serving", "price_inr": 199, "tags": ["chicken", "non-veg"]},
+        {"id": "item_004_06", "name": "Idli Sambar Combo", "description": "4 steamed idlis with 200g sambar and coconut chutney, 380g serving", "price_inr": 139, "tags": ["vegetarian", "breakfast", "south-indian"]},
+        {"id": "item_004_07", "name": "Greek Yogurt Cup", "description": "200g plain greek yogurt with honey drizzle", "price_inr": 169, "tags": ["yogurt", "vegetarian", "breakfast"]},
+        {"id": "item_004_08", "name": "Filter Coffee", "description": "South Indian filter coffee with milk and sugar, 150ml cup", "price_inr": 89, "tags": ["beverage"]}
+      ]
+    },
+    {
+      "id": "rest_005",
+      "name": "Kailash Parbat",
+      "cuisine": ["North Indian", "Punjabi", "Thali"],
+      "location": "Sector 17, Vashi, Navi Mumbai",
+      "lat": 19.0760,
+      "lng": 73.0001,
+      "rating": 4.0,
+      "delivery_eta_min": 40,
+      "items": [
+        {"id": "item_005_01", "name": "Special Veg Thali", "description": "Dal makhani, paneer butter masala, mixed veg, 3 rotis, jeera rice and salad, 700g serving", "price_inr": 329, "tags": ["vegetarian", "thali"]},
+        {"id": "item_005_02", "name": "Dal Makhani with 2 Roti", "description": "200g dal makhani with 2 whole-wheat rotis, 350g serving", "price_inr": 239, "tags": ["vegetarian", "lentils"]},
+        {"id": "item_005_03", "name": "Paneer Butter Masala with Naan", "description": "200g paneer in butter masala gravy with 2 butter naans, 450g serving", "price_inr": 299, "tags": ["paneer", "vegetarian"]},
+        {"id": "item_005_04", "name": "Chole Bhature", "description": "200g chickpea curry with 2 bhature, 380g serving", "price_inr": 189, "tags": ["vegetarian", "chickpeas"]},
+        {"id": "item_005_05", "name": "Mixed Veg Curry with Rice", "description": "180g mixed vegetable curry with steamed rice, 400g serving", "price_inr": 199, "tags": ["vegetarian"]},
+        {"id": "item_005_06", "name": "Rajma Chawal", "description": "200g kidney bean curry with steamed basmati rice, 400g serving", "price_inr": 199, "tags": ["vegetarian", "rajma"]},
+        {"id": "item_005_07", "name": "Kadhai Paneer with Roti", "description": "200g paneer in kadhai gravy with 2 rotis, 380g serving", "price_inr": 289, "tags": ["paneer", "vegetarian"]},
+        {"id": "item_005_08", "name": "Gulab Jamun", "description": "2 pieces of sugar-syrup soaked milk dumplings, 120g", "price_inr": 99, "tags": ["dessert", "vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_006",
+      "name": "Sagar Ratna",
+      "cuisine": ["South Indian"],
+      "location": "Sector 7, Kharghar, Navi Mumbai",
+      "lat": 19.0470,
+      "lng": 73.0700,
+      "rating": 4.2,
+      "delivery_eta_min": 35,
+      "items": [
+        {"id": "item_006_01", "name": "Mysore Masala Dosa", "description": "Crispy dosa with 150g spiced potato filling and red chutney, 350g serving", "price_inr": 169, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_02", "name": "Idli Vada Sambar Combo", "description": "3 idlis, 2 vadas with 250g sambar and chutneys, 450g serving", "price_inr": 159, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_03", "name": "Rava Dosa", "description": "Crispy semolina and rice dosa with chutney, 280g serving", "price_inr": 149, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_04", "name": "Curd Rice Bowl", "description": "300g rice mixed with 150g curd, tempered with mustard and curry leaves", "price_inr": 169, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_05", "name": "Sambar Vada", "description": "3 medu vadas in 250g sambar, 380g serving", "price_inr": 129, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_06", "name": "Veg Uttapam", "description": "Thick rice and lentil pancake with onions and tomatoes, 280g serving", "price_inr": 159, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_07", "name": "Bisi Bele Bath", "description": "300g rice cooked with lentils and vegetables in spices, 380g serving", "price_inr": 189, "tags": ["vegetarian", "south-indian"]},
+        {"id": "item_006_08", "name": "Filter Coffee", "description": "South Indian filter coffee with milk, 150ml cup", "price_inr": 79, "tags": ["beverage"]}
+      ]
+    },
+    {
+      "id": "rest_007",
+      "name": "Wow! Momo",
+      "cuisine": ["Chinese", "Asian", "Momos"],
+      "location": "Inorbit Mall, Vashi, Navi Mumbai",
+      "lat": 19.0747,
+      "lng": 73.0011,
+      "rating": 4.0,
+      "delivery_eta_min": 30,
+      "items": [
+        {"id": "item_007_01", "name": "Chicken Steamed Momos", "description": "8 pieces steamed momos with 200g chicken filling and chilli sauce, 320g serving", "price_inr": 199, "tags": ["chicken", "high-protein", "non-veg", "momos"]},
+        {"id": "item_007_02", "name": "Veg Steamed Momos", "description": "8 pieces steamed momos with 180g mixed vegetable filling, 300g serving", "price_inr": 159, "tags": ["vegetarian", "momos"]},
+        {"id": "item_007_03", "name": "Pan Fried Chicken Momos", "description": "8 pieces pan-fried momos with 200g chicken filling, 340g serving", "price_inr": 219, "tags": ["chicken", "high-protein", "non-veg"]},
+        {"id": "item_007_04", "name": "Chicken Hakka Noodles", "description": "180g shredded chicken stir-fried with hakka noodles and vegetables, 380g serving", "price_inr": 249, "tags": ["chicken", "high-protein", "non-veg"]},
+        {"id": "item_007_05", "name": "Veg Hakka Noodles", "description": "Hakka noodles stir-fried with mixed vegetables, 350g serving", "price_inr": 189, "tags": ["vegetarian"]},
+        {"id": "item_007_06", "name": "Schezwan Chicken Rice", "description": "150g chicken with fried rice in schezwan sauce, 380g serving", "price_inr": 239, "tags": ["chicken", "non-veg"]},
+        {"id": "item_007_07", "name": "Crispy Honey Chilli Chicken", "description": "200g crispy chicken tossed in honey chilli sauce, 300g serving", "price_inr": 269, "tags": ["chicken", "high-protein", "non-veg"]},
+        {"id": "item_007_08", "name": "Veg Manchurian with Rice", "description": "180g vegetable manchurian balls with fried rice, 400g serving", "price_inr": 199, "tags": ["vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_008",
+      "name": "EatFit",
+      "cuisine": ["Healthy", "Diet", "Bowls"],
+      "location": "Sector 12, Kharghar, Navi Mumbai",
+      "lat": 19.0470,
+      "lng": 73.0682,
+      "rating": 4.4,
+      "delivery_eta_min": 35,
+      "items": [
+        {"id": "item_008_01", "name": "Grilled Chicken Brown Rice Bowl", "description": "250g grilled chicken breast on brown rice with steamed broccoli and carrots, 480g bowl", "price_inr": 329, "tags": ["chicken", "high-protein", "non-veg", "diet"]},
+        {"id": "item_008_02", "name": "Tandoori Paneer Brown Rice Bowl", "description": "200g grilled paneer on brown rice with sauteed spinach, 450g bowl", "price_inr": 309, "tags": ["paneer", "high-protein", "vegetarian", "diet"]},
+        {"id": "item_008_03", "name": "Egg White Omelette with Toast", "description": "5 egg-white omelette with 2 slices multigrain toast and side salad, 320g serving", "price_inr": 219, "tags": ["egg", "high-protein", "non-veg", "breakfast"]},
+        {"id": "item_008_04", "name": "Quinoa Salad with Grilled Chicken", "description": "150g grilled chicken over 150g quinoa with cucumber and feta, 380g bowl", "price_inr": 339, "tags": ["chicken", "high-protein", "non-veg", "salad"]},
+        {"id": "item_008_05", "name": "Sprouted Moong Salad", "description": "200g sprouted moong with cucumber, tomato and lemon dressing, 280g bowl", "price_inr": 179, "tags": ["vegetarian", "vegan", "salad"]},
+        {"id": "item_008_06", "name": "Whey Protein Smoothie", "description": "30g whey protein with banana, peanut butter and almond milk, 350ml glass", "price_inr": 249, "tags": ["protein", "high-protein", "smoothie", "vegetarian"]},
+        {"id": "item_008_07", "name": "Methi Khichdi Bowl", "description": "300g moong dal khichdi with fenugreek leaves and ghee, 350g bowl", "price_inr": 199, "tags": ["vegetarian", "diet"]},
+        {"id": "item_008_08", "name": "Apple Almond Bircher Muesli", "description": "Overnight oats with grated apple, almonds and yogurt, 320g bowl", "price_inr": 189, "tags": ["vegetarian", "breakfast"]}
+      ]
+    },
+    {
+      "id": "rest_009",
+      "name": "Subway",
+      "cuisine": ["Sandwiches", "Wraps", "Salads"],
+      "location": "Sector 11, CBD Belapur, Navi Mumbai",
+      "lat": 19.0226,
+      "lng": 73.0411,
+      "rating": 4.1,
+      "delivery_eta_min": 25,
+      "items": [
+        {"id": "item_009_01", "name": "Chicken Tikka Sub 6 inch", "description": "150g grilled chicken tikka in a 6-inch multigrain sub with veggies, 230g serving", "price_inr": 219, "tags": ["chicken", "non-veg"]},
+        {"id": "item_009_02", "name": "Chicken Tikka Sub 12 inch", "description": "300g grilled chicken tikka in a 12-inch multigrain sub with veggies, 460g serving", "price_inr": 379, "tags": ["chicken", "high-protein", "non-veg"]},
+        {"id": "item_009_03", "name": "Roasted Chicken Sub 6 inch", "description": "150g sliced roasted chicken breast in 6-inch sub with lettuce and tomato, 230g serving", "price_inr": 229, "tags": ["chicken", "non-veg"]},
+        {"id": "item_009_04", "name": "Tandoori Paneer Sub 12 inch", "description": "240g grilled paneer in 12-inch sub with onions and capsicum, 440g serving", "price_inr": 339, "tags": ["paneer", "high-protein", "vegetarian"]},
+        {"id": "item_009_05", "name": "Veggie Delite Sub 6 inch", "description": "Mixed vegetables in 6-inch multigrain sub with mustard, 200g serving", "price_inr": 159, "tags": ["vegetarian", "vegan"]},
+        {"id": "item_009_06", "name": "Italian BMT Sub 12 inch", "description": "200g cold cuts of pepperoni and salami in a 12-inch sub, 420g serving", "price_inr": 399, "tags": ["high-protein", "non-veg"]},
+        {"id": "item_009_07", "name": "Tuna Sub 6 inch", "description": "150g tuna and mayo in 6-inch sub with lettuce, 220g serving", "price_inr": 259, "tags": ["fish", "high-protein", "non-veg"]},
+        {"id": "item_009_08", "name": "Chocolate Chip Cookie", "description": "Single soft-baked chocolate chip cookie, 50g", "price_inr": 49, "tags": ["dessert", "vegetarian"]}
+      ]
+    },
+    {
+      "id": "rest_010",
+      "name": "Big Bowl Of Health",
+      "cuisine": ["Healthy", "Bowls", "Protein"],
+      "location": "Sector 21, Nerul, Navi Mumbai",
+      "lat": 19.0331,
+      "lng": 73.0205,
+      "rating": 4.6,
+      "delivery_eta_min": 30,
+      "items": [
+        {"id": "item_010_01", "name": "Double Chicken Power Bowl", "description": "300g grilled chicken breast over quinoa with avocado and roasted veggies, 480g bowl", "price_inr": 449, "tags": ["chicken", "high-protein", "non-veg", "diet"]},
+        {"id": "item_010_02", "name": "Tofu Quinoa Power Bowl", "description": "200g pan-fried tofu with quinoa, edamame and ginger soy dressing, 420g bowl", "price_inr": 369, "tags": ["tofu", "high-protein", "vegetarian", "vegan"]},
+        {"id": "item_010_03", "name": "Boiled Egg Avocado Bowl", "description": "4 boiled eggs with 1 avocado, cherry tomatoes and feta on greens, 380g bowl", "price_inr": 289, "tags": ["egg", "high-protein", "vegetarian"]},
+        {"id": "item_010_04", "name": "Lentil Spinach Bowl", "description": "200g cooked lentils with spinach, cumin rice and yogurt, 420g bowl", "price_inr": 259, "tags": ["vegetarian", "vegan", "lentils"]},
+        {"id": "item_010_05", "name": "Greek Yogurt Berry Parfait", "description": "200g greek yogurt layered with mixed berries, granola and chia seeds, 320g serving", "price_inr": 249, "tags": ["yogurt", "vegetarian", "breakfast"]},
+        {"id": "item_010_06", "name": "Salmon Teriyaki Bowl", "description": "180g grilled salmon teriyaki over brown rice with broccoli, 420g bowl", "price_inr": 549, "tags": ["fish", "high-protein", "non-veg"]},
+        {"id": "item_010_07", "name": "Mushroom Walnut Bowl", "description": "200g sauteed mushrooms with walnuts over wild rice and arugula, 380g bowl", "price_inr": 299, "tags": ["vegetarian"]},
+        {"id": "item_010_08", "name": "Almond Butter Banana Smoothie Bowl", "description": "Smoothie bowl with almond butter, banana, oats and chia seeds, 380g bowl", "price_inr": 269, "tags": ["vegetarian", "breakfast"]}
+      ]
+    }
+  ]
+}
