@@ -1,0 +1,37 @@
+# deps
+node_modules/
+**/dist/
+**/.next/
+**/build/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# go
+**/inventory/server
+**/inventory/coverage.out
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# editors / OS
+.DS_Store
+.vscode/
+.idea/
+
+# logs
+*.log
+
+# playwright
+test-results/
+playwright-report/
