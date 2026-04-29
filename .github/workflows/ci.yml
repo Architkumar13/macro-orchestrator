@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync
+        working-directory: apps/orchestrator
+      - run: uv run ruff check .
+        working-directory: apps/orchestrator
+      - run: uv run mypy app
+        working-directory: apps/orchestrator
+      - run: uv run pytest -v
+        working-directory: apps/orchestrator
+        env:
+          MONGODB_URI: mongodb://localhost:27017
+          MONGODB_DB: ci
+          CLERK_JWKS_URL: https://example.clerk.dev/.well-known/jwks.json
+          RESEND_API_KEY: x
+          RESEND_FROM_EMAIL: bot@example.com
+          INVENTORY_WEBHOOK_SECRET: ci-secret
+          ANTHROPIC_API_KEY: test
+          GEMINI_API_KEY: test
+          OPENAI_API_KEY: test
+
+  go:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/inventory/go.mod
+          cache-dependency-path: apps/inventory/go.sum
+      - run: go vet ./...
+        working-directory: apps/inventory
+      - run: test -z "$(gofmt -l .)"
+        working-directory: apps/inventory
+      - run: go test -race -v ./...
+        working-directory: apps/inventory
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web exec tsc --noEmit
