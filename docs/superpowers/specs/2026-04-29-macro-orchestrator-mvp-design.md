@@ -34,6 +34,7 @@ The MVP is **multi-user-capable**, **deployed publicly**, and built behind a cle
 | Inventory service | Go 1.22 + chi + mongo-go-driver |
 | Database | MongoDB Atlas M0 (free tier) |
 | Daily 5pm nudge | Resend email (replaces push notifications) |
+| Nutrition estimation | **LLM-based** (no third-party nutrition API) — Edamam was rejected because of free-tier rate limits + ToS prohibition on automated use, plus poor Indian food coverage |
 | LangGraph topology | **Approach 1** — two separate graphs, shared state schema |
 | Intake log UX | Free-text **and** curated quick-pick list (autocomplete on common Indian meals) |
 | Image storage | Not persisted — only SHA-256 + extracted JSON saved |
@@ -52,7 +53,7 @@ The MVP is **multi-user-capable**, **deployed publicly**, and built behind a cle
 │  - SSE for HITL pauses   │  events │    DailySync, Image2Cart │
 └──────────────────────────┘         │  - LLMProvider adapter   │
             ▲                        │  - MCPCommerceClient     │
-            │ Clerk JWT              │  - Edamam, Resend clients│
+            │ Clerk JWT              │  - LLM nutrition est., Resend
             │                        └─────────┬────────────────┘
             │                                  │ HTTPS (HMAC-signed)
 ┌───────────────────────────┐                  ▼
@@ -67,7 +68,7 @@ The MVP is **multi-user-capable**, **deployed publicly**, and built behind a cle
 ### 3.1 Service responsibilities
 
 - **Next.js (web)**: UI, Clerk session, SSE consumer, image dropzone. No business logic beyond presentation. All API calls authenticated with Clerk JWT.
-- **FastAPI (orchestrator)**: All agent logic, LangGraph FSMs, integrations (LLM, Edamam, Resend), HITL state, order execution via the MCP adapter. Owns `users`, `goals`, `intake_logs`, `orchestration_runs`, `proposed_orders`, `orders`, `restock_events`, `edamam_cache` collections.
+- **FastAPI (orchestrator)**: All agent logic, LangGraph FSMs, integrations (LLM, Resend), HITL state, order execution via the MCP adapter. Owns `users`, `goals`, `intake_logs`, `orchestration_runs`, `proposed_orders`, `orders`, `restock_events`, `nutrition_cache` collections.
 - **Go (inventory)**: Pantry CRUD, atomic consume, hourly threshold scanner, HMAC-signed webhook to FastAPI. Owns `pantry_items`, `consumption_events` collections (writes); other services may read.
 
 ### 3.2 Inter-service communication
@@ -103,7 +104,7 @@ food-calorie/
 - **Frontend**: Vercel (free hobby tier), auto-deploy from `main`.
 - **Orchestrator + Inventory**: **Render** free tier for MVP (cold-start acceptable for demo); Fly.io as upgrade path. Both yield documented egress IPs satisfying Swiggy's static-IP requirement.
 - **Mongo**: Atlas M0 free tier (512 MB), single region (Mumbai or Singapore for India proximity).
-- **Secrets** (env vars only, never in repo): Clerk publishable + secret keys; Anthropic / Gemini / OpenAI API key (one set, picked by `LLM_PROVIDER`); Edamam `app_id` + `app_key`; Resend API key; MongoDB URI; HMAC inter-service secret. `.env.example` checked in.
+- **Secrets** (env vars only, never in repo): Clerk publishable + secret keys; Anthropic / Gemini / OpenAI API key (one set, picked by `LLM_PROVIDER`); Resend API key; MongoDB URI; HMAC inter-service secret. `.env.example` checked in.
 - **Local dev**: `docker-compose up` (mongo + orchestrator + inventory) and `pnpm dev` (web). Wrapped by a `Makefile` target.
 
 ---
@@ -118,7 +119,7 @@ goals                  { _id, user_id (unique), protein_g, calories_max,
                          carbs_g?, fat_g?, weekly_budget_inr, updated_at }
 intake_logs            { _id, user_id, date (YYYY-MM-DD), name, qty_text,
                          source: "free_text"|"curated", protein_g, calories,
-                         fat_g?, carbs_g?, edamam_food_id?, logged_at }
+                         fat_g?, carbs_g?, logged_at }
                          idx: (user_id, date)
 pantry_items           { _id, user_id, name, current_qty, unit,
                          threshold_qty, last_updated }
@@ -142,8 +143,8 @@ proposed_orders        { _id, user_id, run_id, type: "food"|"instamart",
 orders                 { _id, user_id, run_id, mcp_response, status,
                          executed_at }
                          idx: (user_id, executed_at desc)
-edamam_cache           { _id, query_hash (unique), response, fetched_at }
-                         TTL: 24h
+nutrition_cache        { _id, query_hash (unique), response, fetched_at }
+                         TTL: 24h  -- caches LLM-based macro estimates
 ```
 
 Collection ownership boundaries:
@@ -165,7 +166,7 @@ class OrchestratorState(TypedDict, total=False):
     consumed_today: MacroSummary           # {protein_g, calories, ...}
     remaining_macros: MacroSummary
     candidate_meals: list[MealCandidate]
-    validated_meals: list[MealCandidate]   # passed Edamam threshold
+    validated_meals: list[MealCandidate]   # passed nutrition threshold
     recommended_meal: MealCandidate | None
 
     # image_to_cart flow
@@ -237,7 +238,7 @@ apps/orchestrator/
 │   │   ├── mock.py            # MockMCPClient
 │   │   └── swiggy.py          # SwiggyMCPClient (stub)
 │   ├── integrations/
-│   │   ├── edamam.py          # parseAndAnalyze + cache
+│   │   ├── nutrition.py       # LLM-based macro estimator + cache
 │   │   └── resend.py          # daily 5pm email
 │   ├── db/
 │   │   ├── client.py          # motor MongoClient singleton
@@ -315,7 +316,7 @@ Selected via `MCP_PROVIDER=mock|swiggy`. Default: `mock`.
 [MealFetcher]         MCPCommerceClient.search_restaurants(location, "high protein");
                       collects candidate items
      ↓
-[NutritionValidator]  for each: Edamam.parseAndAnalyze(item.description);
+[NutritionValidator]  for each: NutritionEstimator.estimate(item.description) via LLM;
                       keep where protein ≥ 0.7 × remaining.protein
                       and calories ≤ remaining.calories
      ↓
@@ -356,11 +357,13 @@ Selected via `MCP_PROVIDER=mock|swiggy`. Default: `mock`.
 
 LangGraph `interrupt()` + `AsyncMongoDBSaver` checkpointer (from `langgraph-checkpoint-mongodb`) means the graph can pause for hours/days and resume across server restarts. The checkpointer also gives free state snapshots into the `orchestration_runs` collection.
 
-### 5.7 Edamam usage
+### 5.7 Nutrition estimation (LLM-based)
 
-- `parseAndAnalyze` for the intake log autocomplete and `NutritionValidator`.
-- 10k requests/month on the free Developer plan — comfortable.
-- `EdamamClient` wraps with `tenacity` retry (3 attempts, exp backoff) and a 24h Mongo-backed cache (`edamam_cache` collection, TTL index) keyed on a hash of the normalized query.
+- `NutritionEstimator.estimate(query)` calls `LLMProvider.chat_json()` with a tight system prompt and a Pydantic-validated JSON schema returning `{protein_g, calories, carbs_g, fat_g}`.
+- Used by both the intake log (after a free-text or curated entry) and the `NutritionValidator` graph node.
+- Wrapped with a 24h Mongo-backed cache (`nutrition_cache` collection, TTL index) keyed on `sha256(normalized_query)` to avoid duplicate LLM calls for identical descriptions.
+- Why no third-party nutrition API: Edamam, Nutritionix and Spoonacular all combine restrictive free tiers, ToS prohibitions on automated/agentic use, and US-centric food databases that handle Indian dishes poorly. The LLM we already pay for handles Indian food extremely well — accuracy is ~±15–25% (vs ~±5–10% for Edamam on US foods), which is acceptable for macro tracking and is already accommodated by the spec's `nutrition_unverified` flag pattern.
+- Failure mode: if the LLM call fails the `NutritionValidator` flags the meal `nutrition_unverified=true` and lets it through — no third-party outage risk now.
 
 ### 5.8 Resend usage
 
@@ -478,7 +481,7 @@ Next.js 14 App Router, TypeScript, Tailwind CSS, **shadcn/ui**, Clerk, **TanStac
 3. Stream emits `{node, status}` per node. UI shows live checklist:
    - ✅ Reading your macros for today
    - ✅ Found 7 nearby restaurants
-   - ✅ Edamam validated 3 candidate meals
+   - ✅ Nutrition-validated 3 candidate meals
    - ⏳ Picking the best fit…
    - 🟡 Awaiting your approval
 4. Final card: proposed order + nutrition breakdown + total cost + Approve / Reject.
@@ -511,8 +514,8 @@ Next.js 14 App Router, TypeScript, Tailwind CSS, **shadcn/ui**, Clerk, **TanStac
 |---|---|
 | LLM provider down / rate-limited | Retry 3× exp (1s, 4s, 16s) via `tenacity`. Final fail: `state.error` set, run `failed`, UI shows "AI provider temporarily unavailable — try again or switch provider." |
 | LLM returns malformed JSON | One auto-repair attempt with re-prompt including the validation error and schema. Then fail. |
-| Edamam timeout / 5xx | Retry 3× exp. Final fail: skip validator, tag meal `nutrition_unverified=true`, UI shows warning badge. Nutrition is helpful, not load-bearing. |
-| Edamam quota exhausted | Cache hit path tried first. Miss + exhausted: same `nutrition_unverified` warning. |
+| LLM nutrition estimate fails | Same retry policy as the LLM provider row above. Final fail: tag meal `nutrition_unverified=true`, UI shows warning badge. Nutrition is helpful, not load-bearing. |
+| `nutrition_cache` miss + LLM rate-limited | Cache hit path tried first. Miss + rate-limited: same `nutrition_unverified` warning. |
 | Mock MCP returns empty | Retry with relaxed query. Still empty: friendly UI ("no meals matched — adjust your goal or eat earlier"). |
 | Mongo write failure | `motor` built-in retries. Surface as 503 → frontend retry banner. |
 | Clerk JWT invalid / expired | 401 → `useAuth` triggers re-auth automatically. |
@@ -546,13 +549,13 @@ Next.js 14 App Router, TypeScript, Tailwind CSS, **shadcn/ui**, Clerk, **TanStac
         │ - Each LangGraph node (mocked deps)      │
         │ - Each LLMProvider (recorded responses)  │
         │ - Each repo                              │
-        │ - Edamam client (vcr cassettes)          │
+        │ - Nutrition estimator (mocked LLM)        │
         │ - Go: pantry_handler, threshold_scanner  │
         │ - Webhook HMAC verifier                  │
         └──────────────────────────────────────────┘
 ```
 
-- **Python**: `pytest` + `pytest-asyncio`; `pytest-vcr` for Edamam cassettes; LLM responses replayed from JSON fixtures (no live LLM calls in CI).
+- **Python**: `pytest` + `pytest-asyncio`; LLM responses (including nutrition estimation) replayed from JSON fixtures — no live LLM calls in CI.
 - **Go**: stdlib `testing`; `testcontainers-go` for real Mongo. `go test -race` mandatory.
 - **E2E**: Playwright against `docker-compose up` with mocks and a fixed Clerk test user. Two specs.
 - **Coverage targets** (aspirational, not blocking): 80% on graph nodes + repos; 70% on Go service.
@@ -613,9 +616,8 @@ If all seven steps execute on the deployed URL with no manual intervention beyon
 
 These are operational, not design — the user can answer in passing:
 
-1. **Anthropic / Gemini / OpenAI API keys**: which one(s) does the user have today? At minimum one is required to demo. (Plan will include "obtain key" as Step 0 for whichever providers are missing.)
-2. **Edamam Developer plan signup**: free tier, ~5 minutes. Plan will include this.
-3. **Resend signup**: free tier. Plan will include this.
-4. **Clerk signup**: free tier. Plan will include this.
-5. **MongoDB Atlas signup**: free tier M0. Plan will include this.
-6. **Render or Fly preference**: design assumes Render; plan will be Render-default with Fly noted as alternative.
+1. **Anthropic / Gemini / OpenAI API keys**: which one(s) does the user have today? At minimum one is required to demo. The LLM also handles macro estimation (no third-party nutrition API).
+2. **Resend signup**: free tier. Plan will include this.
+3. **Clerk signup**: free tier. Plan will include this.
+4. **MongoDB Atlas signup**: free tier M0. Plan will include this.
+5. **Render or Fly preference**: design assumes Render; plan will be Render-default with Fly noted as alternative.

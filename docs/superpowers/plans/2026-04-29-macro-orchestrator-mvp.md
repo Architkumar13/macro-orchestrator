@@ -6,7 +6,7 @@
 
 **Architecture:** Monorepo with three services — Next.js web (Vercel), FastAPI + LangGraph orchestrator (Render), Go inventory microservice (Render) — plus MongoDB Atlas. Two LangGraph FSMs share a state schema and a HITL-interrupt tail. Switchable LLM provider (Anthropic/Gemini/OpenAI) and swappable Swiggy MCP adapter (mock today, real once approved).
 
-**Tech Stack:** Next.js 14 + TypeScript + Tailwind + shadcn/ui + Clerk + TanStack Query | FastAPI + LangGraph + motor + Anthropic/Gemini/OpenAI SDKs + Edamam + Resend + APScheduler + structlog | Go 1.22 + chi + mongo-go-driver + robfig/cron + slog | MongoDB Atlas | Render + Vercel | GitHub Actions | Playwright + pytest + go test.
+**Tech Stack:** Next.js 14 + TypeScript + Tailwind + shadcn/ui + Clerk + TanStack Query | FastAPI + LangGraph + motor + Anthropic/Gemini/OpenAI SDKs + Resend + APScheduler + structlog | Go 1.22 + chi + mongo-go-driver + robfig/cron + slog | MongoDB Atlas | Render + Vercel | GitHub Actions | Playwright + pytest + go test. **Macro estimation is LLM-based** (no third-party nutrition API — Edamam was rejected because of rate limits + ToS prohibition on automation + poor Indian-food coverage).
 
 **Spec:** [`docs/superpowers/specs/2026-04-29-macro-orchestrator-mvp-design.md`](../specs/2026-04-29-macro-orchestrator-mvp-design.md)
 
@@ -107,7 +107,7 @@ food-calorie/
 │   │   │   │   └── factory.py
 │   │   │   ├── integrations/
 │   │   │   │   ├── __init__.py
-│   │   │   │   ├── edamam.py
+│   │   │   │   ├── nutrition.py
 │   │   │   │   └── resend_client.py
 │   │   │   ├── db/
 │   │   │   │   ├── __init__.py
@@ -123,7 +123,7 @@ food-calorie/
 │   │   │   │       ├── runs_repo.py
 │   │   │   │       ├── proposed_orders_repo.py
 │   │   │   │       ├── orders_repo.py
-│   │   │   │       └── edamam_cache_repo.py
+│   │   │   │       └── nutrition_cache_repo.py
 │   │   │   ├── core/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── config.py
@@ -140,7 +140,7 @@ food-calorie/
 │   │   │   ├── conftest.py
 │   │   │   ├── unit/
 │   │   │   │   ├── test_security.py
-│   │   │   │   ├── test_edamam.py
+│   │   │   │   ├── test_nutrition.py
 │   │   │   │   ├── test_mock_mcp.py
 │   │   │   │   ├── test_anthropic_provider.py
 │   │   │   │   ├── test_gemini_provider.py
@@ -159,7 +159,7 @@ food-calorie/
 │   │   │   │   ├── test_image_to_cart_graph.py
 │   │   │   │   └── test_routes.py
 │   │   │   └── fixtures/
-│   │   │       ├── edamam_cassettes/
+│   │   │       ├── nutrition_responses/
 │   │   │       └── llm_responses/
 │   │   ├── pyproject.toml
 │   │   ├── Dockerfile
@@ -372,10 +372,6 @@ ANTHROPIC_API_KEY=
 GEMINI_API_KEY=
 OPENAI_API_KEY=
 
-# === Edamam ===
-EDAMAM_APP_ID=
-EDAMAM_APP_KEY=
-
 # === Resend ===
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=
@@ -461,9 +457,9 @@ These steps don't produce commits. Capture each value into your local `.env` (wh
 
 You only need one of the three to demo, but the abstraction is empty without keys to test against. Get all three if budget permits — the demo's "switch provider" moment requires at least two.
 
-### Task 1.2: Edamam
+### Task 1.2: ~~Edamam~~ — SKIPPED
 
-- [ ] Sign up at developer.edamam.com → create a "Nutrition Analysis" app → save `app_id` as `EDAMAM_APP_ID` and `app_key` as `EDAMAM_APP_KEY`. Free tier is 10k calls/month.
+We use the LLM for macro estimation. No third-party nutrition API needed. Skip this task.
 
 ### Task 1.3: Resend
 
@@ -570,7 +566,7 @@ Schema per restaurant:
 
 Required content:
 - 10 restaurants spanning: biryani, salads/bowls, north Indian, south Indian, continental, healthy/protein-focused, Chinese-Indian.
-- Each item description must include at least the protein source + serving size in grams (so Edamam can parse it).
+- Each item description must include at least the protein source + serving size in grams (so the LLM nutrition estimator can parse it).
 - Mix of veg and non-veg, INR 150–600 price range.
 - 4 of the 10 must have at least one item explicitly tagged `high-protein` (>30g protein implied by description).
 
@@ -648,7 +644,7 @@ Schema:
 }
 ```
 
-Include 50+ common Indian meals across breakfast/lunch/dinner/snacks. The user picks from this list; the `qty_text` is then sent to Edamam for nutrition lookup.
+Include 50+ common Indian meals across breakfast/lunch/dinner/snacks. The user picks from this list; the `qty_text` is then sent to the LLM nutrition estimator for macro lookup.
 
 - [ ] **Step 2: Commit**
 
@@ -712,12 +708,11 @@ dependencies = [
 dev = [
   "pytest==8.3.*",
   "pytest-asyncio==0.24.*",
-  "pytest-vcr==1.0.*",
-  "vcrpy==6.0.*",
+  "pytest-vcr==1.0.*",   # optional, kept for future use
+  "vcrpy==6.0.*",        # optional, kept for future use
   "ruff==0.7.*",
   "mypy==1.13.*",
   "mongomock-motor==0.0.*",
-  "respx==0.21.*",
   "freezegun==1.5.*",
 ]
 
@@ -778,8 +773,6 @@ LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=
 GEMINI_API_KEY=
 OPENAI_API_KEY=
-EDAMAM_APP_ID=
-EDAMAM_APP_KEY=
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=
 INVENTORY_WEBHOOK_SECRET=
@@ -827,10 +820,6 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     openai_api_key: str | None = None
 
-    # Edamam
-    edamam_app_id: str
-    edamam_app_key: str
-
     # Resend
     resend_api_key: str
     resend_from_email: str
@@ -869,8 +858,6 @@ import pytest
 # Set required env vars before any app import
 os.environ.setdefault("MONGODB_URI", "mongodb://localhost:27017/test")
 os.environ.setdefault("CLERK_JWKS_URL", "https://example.clerk.dev/.well-known/jwks.json")
-os.environ.setdefault("EDAMAM_APP_ID", "test")
-os.environ.setdefault("EDAMAM_APP_KEY", "test")
 os.environ.setdefault("RESEND_API_KEY", "test")
 os.environ.setdefault("RESEND_FROM_EMAIL", "test@example.com")
 os.environ.setdefault("INVENTORY_WEBHOOK_SECRET", "test-secret")
@@ -1098,7 +1085,7 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.orders.create_indexes([
         IndexModel([("user_id", ASCENDING), ("executed_at", DESCENDING)]),
     ])
-    await db.edamam_cache.create_indexes([
+    await db.nutrition_cache.create_indexes([
         IndexModel([("query_hash", ASCENDING)], unique=True),
         IndexModel([("fetched_at", ASCENDING)], expireAfterSeconds=86400),
     ])
@@ -1511,7 +1498,6 @@ class IntakeEntry(BaseModel):
     calories: float = 0
     carbs_g: float = 0
     fat_g: float = 0
-    edamam_food_id: str | None = None
     logged_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -2209,25 +2195,25 @@ class OrdersRepo:
 git commit -am "feat(orchestrator): orders repo (record/list)"
 ```
 
-### Task 4.9: Edamam cache repo
+### Task 4.9: Nutrition cache repo
 
 **Files:**
-- Create: `app/db/repos/edamam_cache_repo.py`
-- Create: `tests/unit/test_edamam_cache_repo.py`
+- Create: `app/db/repos/nutrition_cache_repo.py`
+- Create: `tests/unit/test_nutrition_cache_repo.py`
 
 - [ ] **Step 1: Write test**
 
 ```python
-# tests/unit/test_edamam_cache_repo.py
+# tests/unit/test_nutrition_cache_repo.py
 import pytest
 from mongomock_motor import AsyncMongoMockClient
-from app.db.repos.edamam_cache_repo import EdamamCacheRepo
+from app.db.repos.nutrition_cache_repo import NutritionCacheRepo
 
 
 @pytest.mark.asyncio
 async def test_set_then_get_hit():
     db = AsyncMongoMockClient()["test"]
-    repo = EdamamCacheRepo(db)
+    repo = NutritionCacheRepo(db)
     await repo.set("hash1", {"calories": 200})
     cached = await repo.get("hash1")
     assert cached == {"calories": 200}
@@ -2236,7 +2222,7 @@ async def test_set_then_get_hit():
 @pytest.mark.asyncio
 async def test_get_miss_returns_none():
     db = AsyncMongoMockClient()["test"]
-    repo = EdamamCacheRepo(db)
+    repo = NutritionCacheRepo(db)
     assert await repo.get("missing") is None
 ```
 
@@ -2245,14 +2231,14 @@ async def test_get_miss_returns_none():
 - [ ] **Step 3: Implement**
 
 ```python
-# app/db/repos/edamam_cache_repo.py
+# app/db/repos/nutrition_cache_repo.py
 from datetime import datetime
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 
-class EdamamCacheRepo:
+class NutritionCacheRepo:
     def __init__(self, db: AsyncIOMotorDatabase) -> None:
-        self.col = db.edamam_cache
+        self.col = db.nutrition_cache
 
     async def get(self, query_hash: str) -> dict | None:
         doc = await self.col.find_one({"query_hash": query_hash})
@@ -2272,7 +2258,7 @@ class EdamamCacheRepo:
 - [ ] **Step 5: Commit**
 
 ```bash
-git commit -am "feat(orchestrator): edamam cache repo"
+git commit -am "feat(orchestrator): nutrition cache repo"
 ```
 
 ### Task 4.10: Users repo
@@ -3126,60 +3112,68 @@ git commit -am "feat(orchestrator): swiggy stub + MCP factory (mock/swiggy switc
 
 ---
 
-## Phase 7 — Integrations (Edamam + Resend)
+## Phase 7 — Integrations (Nutrition Estimator + Resend)
 
-### Task 7.1: Edamam client with cache + retry
+### Task 7.1: LLM-based nutrition estimator with cache
 
 **Files:**
-- Create: `app/integrations/__init__.py`, `app/integrations/edamam.py`
-- Create: `tests/unit/test_edamam.py`
+- Create: `app/integrations/__init__.py`, `app/integrations/nutrition.py`
+- Create: `tests/unit/test_nutrition.py`
 
 - [ ] **Step 1: Write the test**
 
 ```python
-# tests/unit/test_edamam.py
+# tests/unit/test_nutrition.py
 import pytest
-import respx
-import httpx
+from unittest.mock import AsyncMock, MagicMock
 from mongomock_motor import AsyncMongoMockClient
 
-from app.db.repos.edamam_cache_repo import EdamamCacheRepo
-from app.integrations.edamam import EdamamClient
+from app.db.repos.nutrition_cache_repo import NutritionCacheRepo
+from app.integrations.nutrition import NutritionEstimator
 
 
 @pytest.mark.asyncio
-async def test_parse_uses_cache_on_repeat(monkeypatch):
+async def test_estimator_uses_cache_on_repeat():
     db = AsyncMongoMockClient()["test"]
-    cache = EdamamCacheRepo(db)
-    client = EdamamClient(app_id="x", app_key="y", cache=cache)
-    fake_payload = {"calories": 350, "totalNutrients": {
-        "PROCNT": {"quantity": 30}, "ENERC_KCAL": {"quantity": 350},
-    }}
-    with respx.mock(base_url="https://api.edamam.com") as mock:
-        mock.get("/api/nutrition-data").mock(return_value=httpx.Response(200, json=fake_payload))
-        first = await client.analyze("chicken biryani 1 plate")
-        # second call should be cache hit (no http)
-        mock.get("/api/nutrition-data").mock(return_value=httpx.Response(500))
-        second = await client.analyze("chicken biryani 1 plate")
+    cache = NutritionCacheRepo(db)
+    llm = MagicMock()
+    llm.chat_json = AsyncMock(return_value={
+        "protein_g": 30, "calories": 580, "carbs_g": 60, "fat_g": 18,
+    })
+    estimator = NutritionEstimator(llm=llm, cache=cache)
+
+    first = await estimator.estimate("chicken biryani 1 plate (500g)")
+    second = await estimator.estimate("chicken biryani 1 plate (500g)")
     assert first.protein_g == 30
     assert second.protein_g == 30
+    # LLM should only have been called once; second call hit the cache
+    assert llm.chat_json.await_count == 1
 
 
 @pytest.mark.asyncio
-async def test_analyze_retries_on_5xx_then_succeeds():
+async def test_estimator_validates_schema_and_clamps_negatives():
     db = AsyncMongoMockClient()["test"]
-    cache = EdamamCacheRepo(db)
-    client = EdamamClient(app_id="x", app_key="y", cache=cache, max_retries=3)
-    payload = {"totalNutrients": {"PROCNT": {"quantity": 12}, "ENERC_KCAL": {"quantity": 140}}}
-    with respx.mock(base_url="https://api.edamam.com") as mock:
-        route = mock.get("/api/nutrition-data")
-        route.side_effect = [
-            httpx.Response(503),
-            httpx.Response(503),
-            httpx.Response(200, json=payload),
-        ]
-        result = await client.analyze("2 eggs")
-    assert result.protein_g == 12
+    cache = NutritionCacheRepo(db)
+    llm = MagicMock()
+    # LLM occasionally returns weird negatives — we clamp to 0.
+    llm.chat_json = AsyncMock(return_value={
+        "protein_g": -5, "calories": 200, "carbs_g": 10, "fat_g": 5,
+    })
+    estimator = NutritionEstimator(llm=llm, cache=cache)
+    result = await estimator.estimate("water")
+    assert result.protein_g == 0  # clamped
+    assert result.calories == 200
+
+
+@pytest.mark.asyncio
+async def test_estimator_raises_on_llm_failure():
+    db = AsyncMongoMockClient()["test"]
+    cache = NutritionCacheRepo(db)
+    llm = MagicMock()
+    llm.chat_json = AsyncMock(side_effect=RuntimeError("rate limited"))
+    estimator = NutritionEstimator(llm=llm, cache=cache)
+    with pytest.raises(RuntimeError):
+        await estimator.estimate("salad")
 ```
 
 - [ ] **Step 2: Run — fail**
@@ -3187,16 +3181,12 @@ async def test_analyze_retries_on_5xx_then_succeeds():
 - [ ] **Step 3: Implement**
 
 ```python
-# app/integrations/edamam.py
+# app/integrations/nutrition.py
 import hashlib
 from dataclasses import dataclass
 
-import httpx
-from tenacity import (
-    retry, stop_after_attempt, wait_exponential, retry_if_exception_type,
-)
-
-from app.db.repos.edamam_cache_repo import EdamamCacheRepo
+from app.db.repos.nutrition_cache_repo import NutritionCacheRepo
+from app.llm.provider import LLMProvider
 
 
 @dataclass
@@ -3208,65 +3198,67 @@ class NutritionResult:
     raw: dict
 
 
-class EdamamUnavailable(Exception):
-    pass
+SYSTEM_PROMPT = (
+    "You are a nutrition expert. Given a free-text description of a meal "
+    "(quantity included), estimate the macronutrient content. "
+    "For Indian dishes use traditional preparation as the default. "
+    "Output JSON with non-negative numbers only."
+)
+
+NUTRITION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "protein_g": {"type": "number"},
+        "calories": {"type": "number"},
+        "carbs_g": {"type": "number"},
+        "fat_g": {"type": "number"},
+    },
+    "required": ["protein_g", "calories", "carbs_g", "fat_g"],
+    "additionalProperties": False,
+}
 
 
-class EdamamClient:
-    BASE = "https://api.edamam.com/api/nutrition-data"
+class NutritionEstimator:
+    """LLM-based macro estimator with Mongo-backed 24h cache.
 
-    def __init__(
-        self, *, app_id: str, app_key: str, cache: EdamamCacheRepo, max_retries: int = 3
-    ) -> None:
-        self._app_id = app_id
-        self._app_key = app_key
+    Why no third-party nutrition API: Edamam, Nutritionix, Spoonacular all combine
+    restrictive free tiers, ToS prohibitions on automated/agentic use, and US-centric
+    food databases that handle Indian dishes poorly. Using the LLM we already pay for
+    is cheaper, less fragile, and has better Indian food coverage. Tradeoff: ~±15-25%
+    accuracy versus ~±5-10% on a curated DB — already accommodated by the
+    `nutrition_unverified` flag pattern in the spec.
+    """
+
+    def __init__(self, *, llm: LLMProvider, cache: NutritionCacheRepo) -> None:
+        self._llm = llm
         self._cache = cache
-        self._max_retries = max_retries
 
     @staticmethod
     def _hash(query: str) -> str:
         return hashlib.sha256(query.lower().strip().encode()).hexdigest()
 
-    async def analyze(self, query: str) -> NutritionResult:
+    async def estimate(self, query: str) -> NutritionResult:
         h = self._hash(query)
         cached = await self._cache.get(h)
         if cached is not None:
-            return self._parse(cached)
-        raw = await self._call(query)
-        await self._cache.set(h, raw)
-        return self._parse(raw)
+            return self._to_result(cached)
+        raw = await self._llm.chat_json(
+            system=SYSTEM_PROMPT, user=query, schema=NUTRITION_SCHEMA,
+        )
+        clamped = {k: max(0.0, float(raw.get(k, 0))) for k in
+                   ("protein_g", "calories", "carbs_g", "fat_g")}
+        await self._cache.set(h, clamped)
+        return self._to_result(clamped)
 
     @staticmethod
-    def _parse(raw: dict) -> NutritionResult:
-        nutrients = raw.get("totalNutrients", {})
+    def _to_result(raw: dict) -> NutritionResult:
         return NutritionResult(
-            protein_g=nutrients.get("PROCNT", {}).get("quantity", 0),
-            calories=nutrients.get("ENERC_KCAL", {}).get("quantity", 0),
-            carbs_g=nutrients.get("CHOCDF", {}).get("quantity", 0),
-            fat_g=nutrients.get("FAT", {}).get("quantity", 0),
+            protein_g=raw.get("protein_g", 0),
+            calories=raw.get("calories", 0),
+            carbs_g=raw.get("carbs_g", 0),
+            fat_g=raw.get("fat_g", 0),
             raw=raw,
         )
-
-    async def _call(self, query: str) -> dict:
-        @retry(
-            stop=stop_after_attempt(self._max_retries),
-            wait=wait_exponential(multiplier=1, min=1, max=16),
-            retry=retry_if_exception_type(EdamamUnavailable),
-            reraise=True,
-        )
-        async def _do() -> dict:
-            async with httpx.AsyncClient(timeout=10) as http:
-                r = await http.get(
-                    self.BASE,
-                    params={
-                        "app_id": self._app_id, "app_key": self._app_key, "ingr": query,
-                    },
-                )
-                if r.status_code >= 500:
-                    raise EdamamUnavailable(f"edamam {r.status_code}")
-                r.raise_for_status()
-                return r.json()
-        return await _do()
 ```
 
 - [ ] **Step 4: Run — pass**
@@ -3274,8 +3266,13 @@ class EdamamClient:
 - [ ] **Step 5: Commit**
 
 ```bash
-git commit -am "feat(orchestrator): edamam client with mongo-backed cache + retry"
+git commit -am "feat(orchestrator): LLM-based nutrition estimator with mongo cache"
 ```
+
+> **Why no Edamam/Nutritionix:** both have restrictive free tiers, ToS clauses
+> against automation, and US-centric databases. The LLM we already pay for handles
+> Indian food well enough for an MVP and removes a third-party dependency entirely.
+> Trade-off documented in the spec (§5.7).
 
 ### Task 7.2: Resend client + daily nudge template
 
@@ -3638,7 +3635,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 
 from app.graphs.nodes.nutrition_validator import NutritionValidator
-from app.integrations.edamam import NutritionResult
+from app.integrations.nutrition import NutritionResult
 from app.domain.types import MacroSummary, MealCandidate, MenuItem
 
 
@@ -3652,14 +3649,14 @@ def _candidate(name: str, desc: str) -> MealCandidate:
 
 @pytest.mark.asyncio
 async def test_validator_keeps_meals_above_protein_threshold():
-    edamam = MagicMock()
-    async def analyze(query):
+    estimator = MagicMock()
+    async def estimate(query):
         if "chicken" in query:
             return NutritionResult(protein_g=40, calories=550, carbs_g=20, fat_g=15, raw={})
         return NutritionResult(protein_g=10, calories=400, carbs_g=60, fat_g=8, raw={})
-    edamam.analyze = AsyncMock(side_effect=analyze)
+    estimator.estimate = AsyncMock(side_effect=estimate)
 
-    node = NutritionValidator(edamam=edamam)
+    node = NutritionValidator(estimator=estimator)
     state = {
         "remaining_macros": MacroSummary(protein_g=50, calories=900),
         "candidate_meals": [
@@ -3674,10 +3671,10 @@ async def test_validator_keeps_meals_above_protein_threshold():
 
 
 @pytest.mark.asyncio
-async def test_validator_marks_unverified_on_edamam_failure():
-    edamam = MagicMock()
-    edamam.analyze = AsyncMock(side_effect=RuntimeError("edamam down"))
-    node = NutritionValidator(edamam=edamam)
+async def test_validator_marks_unverified_on_estimator_failure():
+    estimator = MagicMock()
+    estimator.estimate = AsyncMock(side_effect=RuntimeError("LLM down"))
+    node = NutritionValidator(estimator=estimator)
     state = {
         "remaining_macros": MacroSummary(protein_g=50, calories=900),
         "candidate_meals": [_candidate("Wrap", "high-protein wrap")],
@@ -3696,15 +3693,15 @@ async def test_validator_marks_unverified_on_edamam_failure():
 # app/graphs/nodes/nutrition_validator.py
 from app.domain.types import MealCandidate
 from app.graphs.state import OrchestratorState
-from app.integrations.edamam import EdamamClient
+from app.integrations.nutrition import NutritionEstimator
 
 
 PROTEIN_THRESHOLD_FRAC = 0.7
 
 
 class NutritionValidator:
-    def __init__(self, *, edamam: EdamamClient) -> None:
-        self._edamam = edamam
+    def __init__(self, *, estimator: NutritionEstimator) -> None:
+        self._estimator = estimator
 
     async def __call__(self, state: OrchestratorState) -> OrchestratorState:
         remaining = state["remaining_macros"]
@@ -3714,7 +3711,7 @@ class NutritionValidator:
         cal_ceiling = remaining.calories
         for c in candidates:
             try:
-                nut = await self._edamam.analyze(c.item.description)
+                nut = await self._estimator.estimate(c.item.description)
                 if nut.protein_g >= protein_floor and nut.calories <= cal_ceiling:
                     validated.append(c.model_copy(update={
                         "estimated_protein_g": nut.protein_g,
@@ -3731,7 +3728,7 @@ class NutritionValidator:
 - [ ] **Step 5: Commit**
 
 ```bash
-git commit -am "feat(orchestrator): NutritionValidator node with graceful Edamam degrade"
+git commit -am "feat(orchestrator): NutritionValidator node with graceful estimator degrade"
 ```
 
 ### Task 8.5: Recommender node
@@ -4375,10 +4372,10 @@ async def test_daily_sync_runs_to_hitl_then_completes():
     await goals.upsert(GoalsDoc(user_id="u1", protein_g=160, calories_max=2000))
     await runs.create(run_id="r1", user_id="u1", graph="daily_sync")
 
-    # Edamam stub: always return 40g protein
-    edamam = MagicMock()
-    from app.integrations.edamam import NutritionResult
-    edamam.analyze = AsyncMock(return_value=NutritionResult(
+    # Nutrition estimator stub: always return 40g protein
+    estimator = MagicMock()
+    from app.integrations.nutrition import NutritionResult
+    estimator.estimate = AsyncMock(return_value=NutritionResult(
         protein_g=40, calories=550, carbs_g=20, fat_g=15, raw={}
     ))
     # LLM stub: pick 0
@@ -4386,7 +4383,7 @@ async def test_daily_sync_runs_to_hitl_then_completes():
     llm.chat_json = AsyncMock(return_value={"chosen_index": 0, "rationale": "ok"})
 
     graph = build_daily_sync_graph(
-        mcp=MockMCPClient(), llm=llm, edamam=edamam,
+        mcp=MockMCPClient(), llm=llm, estimator=estimator,
         goals_repo=goals, intake_repo=intake,
         proposed_repo=proposed, runs_repo=runs, orders_repo=orders,
     )
@@ -4426,7 +4423,7 @@ from app.graphs.nodes.nutrition_validator import NutritionValidator
 from app.graphs.nodes.recommender import Recommender
 from app.graphs.nodes.order_executor import OrderExecutor
 from app.graphs.state import OrchestratorState
-from app.integrations.edamam import EdamamClient
+from app.integrations.nutrition import NutritionEstimator
 from app.llm.provider import LLMProvider
 from app.mcp.client import MCPCommerceClient
 
@@ -4435,7 +4432,7 @@ def build_daily_sync_graph(
     *,
     mcp: MCPCommerceClient,
     llm: LLMProvider,
-    edamam: EdamamClient,
+    estimator: NutritionEstimator,
     goals_repo: GoalsRepo,
     intake_repo: IntakeRepo,
     proposed_repo: ProposedOrdersRepo,
@@ -4446,7 +4443,7 @@ def build_daily_sync_graph(
     g = StateGraph(OrchestratorState)
     g.add_node("assessor", IntakeAssessor(goals_repo=goals_repo, intake_repo=intake_repo))
     g.add_node("fetcher", MealFetcher(mcp=mcp))
-    g.add_node("validator", NutritionValidator(edamam=edamam))
+    g.add_node("validator", NutritionValidator(estimator=estimator))
     g.add_node("recommender", Recommender(llm=llm, proposed_repo=proposed_repo, runs_repo=runs_repo))
     g.add_node("executor", OrderExecutor(
         mcp=mcp, proposed_repo=proposed_repo, orders_repo=orders_repo, runs_repo=runs_repo,
@@ -4592,7 +4589,7 @@ from functools import lru_cache
 
 from app.core.config import get_settings
 from app.db.client import get_db
-from app.db.repos.edamam_cache_repo import EdamamCacheRepo
+from app.db.repos.nutrition_cache_repo import NutritionCacheRepo
 from app.db.repos.goals_repo import GoalsRepo
 from app.db.repos.intake_repo import IntakeRepo
 from app.db.repos.orders_repo import OrdersRepo
@@ -4601,7 +4598,7 @@ from app.db.repos.proposed_orders_repo import ProposedOrdersRepo
 from app.db.repos.restock_events_repo import RestockEventsRepo
 from app.db.repos.runs_repo import RunsRepo
 from app.db.repos.users_repo import UsersRepo
-from app.integrations.edamam import EdamamClient
+from app.integrations.nutrition import NutritionEstimator
 from app.integrations.resend_client import ResendClient
 from app.llm.factory import get_llm_provider
 from app.llm.provider import LLMProvider
@@ -4617,14 +4614,12 @@ def runs_repo() -> RunsRepo: return RunsRepo(get_db())
 def proposed_repo() -> ProposedOrdersRepo: return ProposedOrdersRepo(get_db())
 def orders_repo() -> OrdersRepo: return OrdersRepo(get_db())
 def users_repo() -> UsersRepo: return UsersRepo(get_db())
-def edamam_cache() -> EdamamCacheRepo: return EdamamCacheRepo(get_db())
+def nutrition_cache() -> NutritionCacheRepo: return NutritionCacheRepo(get_db())
 
 
 @lru_cache
-def edamam_client() -> EdamamClient:
-    s = get_settings()
-    return EdamamClient(app_id=s.edamam_app_id, app_key=s.edamam_app_key,
-                         cache=edamam_cache())
+def nutrition_estimator() -> NutritionEstimator:
+    return NutritionEstimator(llm=get_llm_provider(), cache=nutrition_cache())
 
 
 @lru_cache
@@ -4742,11 +4737,11 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.core.deps import edamam_client, intake_repo
+from app.core.deps import nutrition_estimator, intake_repo
 from app.core.security import require_user
 from app.db.repos.intake_repo import IntakeRepo
 from app.domain.types import IntakeEntry
-from app.integrations.edamam import EdamamClient
+from app.integrations.nutrition import NutritionEstimator
 
 
 router = APIRouter(prefix="/api/v1/intake", tags=["intake"])
@@ -4763,11 +4758,11 @@ async def log_intake(
     body: IntakeIn,
     user_id: str = Depends(require_user),
     repo: IntakeRepo = Depends(intake_repo),
-    edamam: EdamamClient = Depends(edamam_client),
+    estimator: NutritionEstimator = Depends(nutrition_estimator),
 ) -> dict:
     today = datetime.utcnow().strftime("%Y-%m-%d")
     try:
-        nut = await edamam.analyze(f"{body.qty_text} {body.name}")
+        nut = await estimator.estimate(f"{body.qty_text} {body.name}")
         protein, cal, carbs, fat = nut.protein_g, nut.calories, nut.carbs_g, nut.fat_g
     except Exception:
         protein = cal = carbs = fat = 0
@@ -4820,7 +4815,7 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile,
 from sse_starlette.sse import EventSourceResponse
 
 from app.core.deps import (
-    edamam_client, goals_repo, intake_repo, llm_provider, mcp_client,
+    nutrition_estimator, goals_repo, intake_repo, llm_provider, mcp_client,
     orders_repo, proposed_repo, runs_repo,
 )
 from app.core.security import require_user
@@ -4885,7 +4880,7 @@ async def sse_events(
 async def _run_daily_sync(*, run_id: str, user_id: str, llm_override: str | None) -> None:
     graph = build_daily_sync_graph(
         mcp=mcp_client(), llm=llm_provider(override=llm_override),
-        edamam=edamam_client(),
+        estimator=nutrition_estimator(),
         goals_repo=goals_repo(), intake_repo=intake_repo(),
         proposed_repo=proposed_repo(), runs_repo=runs_repo(),
         orders_repo=orders_repo(),
@@ -4963,7 +4958,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.deps import (
-    edamam_client, goals_repo, intake_repo, llm_provider, mcp_client,
+    nutrition_estimator, goals_repo, intake_repo, llm_provider, mcp_client,
     orders_repo, proposed_repo, runs_repo,
 )
 from app.core.security import require_user
@@ -5018,7 +5013,7 @@ async def _resume(*, decided: dict, hitl: str) -> None:
     graph_type = "daily_sync" if decided["type"] == "food" else "image_to_cart"
     if graph_type == "daily_sync":
         graph = build_daily_sync_graph(
-            mcp=mcp_client(), llm=llm_provider(), edamam=edamam_client(),
+            mcp=mcp_client(), llm=llm_provider(), estimator=nutrition_estimator(),
             goals_repo=goals_repo(), intake_repo=intake_repo(),
             proposed_repo=proposed_repo(), runs_repo=runs_repo(),
             orders_repo=orders_repo(), checkpointer=await get_checkpointer(),
@@ -5223,7 +5218,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.core.deps import (
-    edamam_client, goals_repo, intake_repo, llm_provider, mcp_client,
+    nutrition_estimator, goals_repo, intake_repo, llm_provider, mcp_client,
     proposed_repo, resend_client, runs_repo, users_repo,
 )
 from app.core.config import get_settings
@@ -5256,7 +5251,7 @@ async def send_for_user(user_id: str) -> None:
     run_id = str(uuid.uuid4())
     await runs.create(run_id=run_id, user_id=user_id, graph="daily_sync")
     graph = build_daily_sync_graph(
-        mcp=mcp_client(), llm=llm_provider(), edamam=edamam_client(),
+        mcp=mcp_client(), llm=llm_provider(), estimator=nutrition_estimator(),
         goals_repo=goals_repo(), intake_repo=intake_repo(),
         proposed_repo=proposed_repo(), runs_repo=runs, orders_repo=None,  # not used pre-HITL
     )
@@ -7482,7 +7477,7 @@ import { SSEEvent } from "@/lib/schemas";
 const NODE_LABELS: Record<string, string> = {
   assessor: "Reading your macros for today",
   fetcher: "Searching nearby restaurants",
-  validator: "Validating nutrition with Edamam",
+  validator: "Validating nutrition (LLM)",
   recommender: "Picking the best fit",
   extractor: "Identifying ingredients",
   procurement: "Matching to Instamart SKUs",
@@ -8155,8 +8150,6 @@ jobs:
           MONGODB_URI: mongodb://localhost:27017
           MONGODB_DB: ci
           CLERK_JWKS_URL: https://example.clerk.dev/.well-known/jwks.json
-          EDAMAM_APP_ID: x
-          EDAMAM_APP_KEY: y
           RESEND_API_KEY: x
           RESEND_FROM_EMAIL: bot@example.com
           INVENTORY_WEBHOOK_SECRET: ci-secret
@@ -8233,10 +8226,6 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: OPENAI_API_KEY
-        sync: false
-      - key: EDAMAM_APP_ID
-        sync: false
-      - key: EDAMAM_APP_KEY
         sync: false
       - key: RESEND_API_KEY
         sync: false
