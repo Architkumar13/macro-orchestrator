@@ -20,7 +20,7 @@ dependencies = [
   "apscheduler==3.10.*",
   "resend==2.4.*",
   "jinja2==3.1.*",
-  "python-multipart==0.0.*",
+  "python-multipart==0.0.27",
   "sse-starlette==2.1.*",
 ]
 
@@ -32,7 +32,7 @@ dev = [
   "vcrpy==6.0.*",        # optional, kept for future use
   "ruff==0.7.*",
   "mypy==1.13.*",
-  "mongomock-motor==0.0.*",
+  "mongomock-motor==0.0.36",
   "freezegun==1.5.*",
 ]
 
