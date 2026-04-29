@@ -1,4 +1,5 @@
 import json
+import os
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -12,8 +13,13 @@ from app.domain.types import (
     Restaurant,
 )
 
-# apps/orchestrator/app/mcp/mock.py -> parents[4] = repo root
-_FIXTURES = Path(__file__).resolve().parents[4] / "packages" / "mock-fixtures" / "swiggy"
+# Dev: apps/orchestrator/app/mcp/mock.py -> parents[4] = repo root.
+# Prod (Docker): override via MOCK_FIXTURES_DIR — the Dockerfile copies fixtures
+# to /packages/mock-fixtures/swiggy and render.yaml sets the env var.
+_DEFAULT_FIXTURES = (
+    Path(__file__).resolve().parents[4] / "packages" / "mock-fixtures" / "swiggy"
+)
+_FIXTURES = Path(os.environ.get("MOCK_FIXTURES_DIR", str(_DEFAULT_FIXTURES)))
 
 
 class MockMCPClient:
