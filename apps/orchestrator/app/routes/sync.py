@@ -15,7 +15,7 @@ from app.core.deps import (
     proposed_repo,
     runs_repo,
 )
-from app.core.security import require_user
+from app.core.security import require_user, require_user_sse
 from app.core.sse import sse_bus
 from app.db.repos.runs_repo import RunsRepo
 from app.graphs.checkpointer import get_checkpointer
@@ -76,7 +76,7 @@ async def start_image_to_cart(
 @router.get("/{run_id}/events")
 async def sse_events(
     run_id: str,
-    user_id: str = Depends(require_user),
+    user_id: str = Depends(require_user_sse),
     runs: RunsRepo = Depends(runs_repo),
 ) -> EventSourceResponse:
     doc = await runs.get(run_id)

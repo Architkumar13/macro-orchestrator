@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from fastapi import Header, HTTPException, status
+from fastapi import Header, HTTPException, Request, status
 from jose import jwt
 
 from app.core.config import get_settings
@@ -63,6 +63,30 @@ async def require_user(authorization: str = Header(...)) -> str:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing Bearer token")
     token = authorization.removeprefix("Bearer ")
+    verifier = await get_clerk_verifier()
+    claims = verifier.verify(token)
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing sub claim")
+    return sub
+
+
+async def require_user_sse(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> str:
+    """SSE-friendly variant: accepts ``?token=...`` query param.
+
+    Browser EventSource cannot set custom headers, so the token must travel
+    in the URL. Authorization header still works for non-browser clients.
+    """
+    token: str | None = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ")
+    elif "token" in request.query_params:
+        token = request.query_params["token"]
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing token")
     verifier = await get_clerk_verifier()
     claims = verifier.verify(token)
     sub = claims.get("sub")
