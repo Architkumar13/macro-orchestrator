@@ -25,6 +25,14 @@ async def test_extractor_calls_llm_and_records_sha() -> None:
     })
     assert out["image_sha256"] == hashlib.sha256(image).hexdigest()
     assert len(out["extracted_ingredients"]) == 2
+    assert "image_bytes" not in out
+    runs_repo.snapshot.assert_awaited_once()
+    snap_kwargs = runs_repo.snapshot.await_args.kwargs
+    assert snap_kwargs["node"] == "IngredientExtractor"
+    assert snap_kwargs["state"]["image_sha256"] == out["image_sha256"]
+    assert len(snap_kwargs["state"]["ingredients"]) == 2
+    snap_args = runs_repo.snapshot.await_args.args
+    assert snap_args[0] == "r1"
 
 
 @pytest.mark.asyncio
@@ -39,3 +47,4 @@ async def test_extractor_errors_on_empty_result() -> None:
         "image_bytes": b"x",
     })
     assert out["error"] == "no_ingredients_extracted"
+    runs_repo.snapshot.assert_not_awaited()
