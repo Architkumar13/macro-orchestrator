@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.db.client import close_db, get_db
 from app.db.indexes import ensure_indexes
+from app.routes import goals as goals_routes
 
 log = get_logger(__name__)
 
@@ -32,6 +33,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(goals_routes.router)
 
 
 @app.get("/healthz")
