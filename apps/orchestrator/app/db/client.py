@@ -17,5 +17,11 @@ def get_db() -> AsyncIOMotorDatabase[dict[str, Any]]:
 
 
 async def close_db() -> None:
-    _client().close()
+    if _client.cache_info().currsize:
+        _client().close()
+        _client.cache_clear()
+
+
+def reset_caches_for_tests() -> None:
+    """Clear the lru_cache singletons. Test-only — do not call from app code."""
     _client.cache_clear()
