@@ -13,10 +13,13 @@ async def test_extract_ingredients_parses_tool_use_response() -> None:
         Path("tests/fixtures/llm_responses/anthropic_extract.json").read_text()
     )
     fake_response = MagicMock()
-    fake_response.content = [
-        MagicMock(type=item["type"], name=item.get("name"), input=item.get("input"))
-        for item in fixture["content"]
-    ]
+    fake_response.content = []
+    for item in fixture["content"]:
+        block = MagicMock()
+        block.type = item["type"]
+        block.name = item.get("name")  # attribute assignment, not constructor
+        block.input = item.get("input")
+        fake_response.content.append(block)
     fake_messages = MagicMock()
     fake_messages.create = AsyncMock(return_value=fake_response)
     fake_client = MagicMock(messages=fake_messages)
@@ -70,3 +73,18 @@ async def test_chat_json_parses_tool_use_response() -> None:
         schema=schema,
     )
     assert result == expected_output
+
+
+@pytest.mark.asyncio
+async def test_extract_ingredients_ignores_wrong_tool_name() -> None:
+    fake_block = MagicMock()
+    fake_block.type = "tool_use"
+    fake_block.name = "some_other_tool"
+    fake_block.input = {"ingredients": [{"name": "x", "qty_text": "1"}]}
+    fake_response = MagicMock(content=[fake_block])
+    fake_messages = MagicMock()
+    fake_messages.create = AsyncMock(return_value=fake_response)
+    fake_client = MagicMock(messages=fake_messages)
+
+    provider = AnthropicProvider(api_key="test", client=fake_client)
+    assert await provider.extract_ingredients(b"x") == []

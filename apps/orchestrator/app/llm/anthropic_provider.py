@@ -3,6 +3,7 @@ from typing import Any, cast
 
 from anthropic import AsyncAnthropic
 from anthropic.types import ToolChoiceToolParam, ToolParam, ToolUseBlock
+from pydantic import ValidationError
 
 from app.domain.types import IngredientItem
 
@@ -79,9 +80,18 @@ class AnthropicProvider:
             ],
         )
         for block in response.content:
-            if isinstance(block, ToolUseBlock) or getattr(block, "type", None) == "tool_use":
+            is_tool_use = (
+                isinstance(block, ToolUseBlock)
+                or getattr(block, "type", None) == "tool_use"
+            )
+            if is_tool_use and getattr(block, "name", None) == "emit_ingredients":
                 raw_input = cast(dict[str, Any], block.input)
-                return [IngredientItem(**i) for i in raw_input["ingredients"]]
+                try:
+                    return [IngredientItem(**i) for i in raw_input["ingredients"]]
+                except (KeyError, TypeError, ValidationError) as exc:
+                    raise ValueError(
+                        f"AnthropicProvider: unexpected tool input shape: {raw_input!r}"
+                    ) from exc
         return []
 
     async def chat_json(
@@ -102,6 +112,10 @@ class AnthropicProvider:
             messages=[{"role": "user", "content": user}],
         )
         for block in response.content:
-            if isinstance(block, ToolUseBlock) or getattr(block, "type", None) == "tool_use":
+            is_tool_use = (
+                isinstance(block, ToolUseBlock)
+                or getattr(block, "type", None) == "tool_use"
+            )
+            if is_tool_use and getattr(block, "name", None) == "emit":
                 return cast(dict[str, Any], block.input)
         raise ValueError("Anthropic returned no tool_use block")
