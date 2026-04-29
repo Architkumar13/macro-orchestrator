@@ -1,7 +1,10 @@
+from functools import lru_cache
+
 from app.core.config import get_settings
 from app.llm.provider import LLMProvider
 
 
+@lru_cache(maxsize=8)
 def get_llm_provider(override: str | None = None) -> LLMProvider:
     settings = get_settings()
     name = override or settings.llm_provider

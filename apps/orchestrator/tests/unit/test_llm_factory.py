@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 
 from app.core.config import get_settings
@@ -5,10 +7,12 @@ from app.llm.factory import get_llm_provider
 
 
 @pytest.fixture(autouse=True)
-def _clear_settings_cache() -> None:
+def _clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
+    get_llm_provider.cache_clear()
     yield
     get_settings.cache_clear()
+    get_llm_provider.cache_clear()
 
 
 def test_factory_returns_anthropic_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
