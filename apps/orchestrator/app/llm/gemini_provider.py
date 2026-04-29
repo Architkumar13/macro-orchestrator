@@ -37,6 +37,7 @@ class GeminiProvider:
     ) -> None:
         self._model: Any
         if model_obj is None:
+            # genai.configure() mutates global SDK state. Single-tenant MVP — see Task 5.5 factory.
             genai.configure(api_key=api_key)  # type: ignore[attr-defined]
             self._model = genai.GenerativeModel(model_name=model)  # type: ignore[attr-defined]
         else:

@@ -59,3 +59,15 @@ async def test_extract_ingredients_raises_on_malformed_input() -> None:
     provider = GeminiProvider(api_key="test", model_obj=fake_model)
     with pytest.raises(ValueError, match="GeminiProvider: unexpected response shape"):
         await provider.extract_ingredients(b"fake")
+
+
+@pytest.mark.asyncio
+async def test_chat_json_raises_on_malformed_response() -> None:
+    fake_response = MagicMock()
+    fake_response.text = "not json at all"
+    fake_model = MagicMock()
+    fake_model.generate_content_async = AsyncMock(return_value=fake_response)
+
+    provider = GeminiProvider(api_key="test", model_obj=fake_model)
+    with pytest.raises(ValueError, match="GeminiProvider"):
+        await provider.chat_json(system="s", user="u", schema={"type": "object"})
