@@ -10,6 +10,7 @@ from app.core.logging import configure_logging, get_logger
 from app.db.client import close_db, get_db
 from app.db.indexes import ensure_indexes
 from app.routes import goals as goals_routes
+from app.routes import intake as intake_routes
 
 log = get_logger(__name__)
 
@@ -36,6 +37,7 @@ app.add_middleware(
 
 
 app.include_router(goals_routes.router)
+app.include_router(intake_routes.router)
 
 
 @app.get("/healthz")
