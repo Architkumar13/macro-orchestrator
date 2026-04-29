@@ -14,7 +14,6 @@ from app.core.config import get_settings
 @dataclass
 class ClerkVerifier:
     jwks: dict[str, Any]
-    _cached_at: float = 0.0
 
     def verify(self, token: str) -> dict[str, Any]:
         try:
@@ -26,10 +25,14 @@ class ClerkVerifier:
         if key is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "unknown signing key")
         try:
+            # Hardcode RS256: trusting JWK's alg field would allow algorithm-
+            # confusion attacks. Clerk signs exclusively with RS256.
+            # verify_aud=False because we don't bind an audience claim;
+            # verify_iss is effectively a no-op without issuer= (single-tenant MVP).
             decoded: dict[str, Any] = jwt.decode(
                 token,
                 key,
-                algorithms=[key.get("alg", "RS256")],
+                algorithms=["RS256"],
                 options={"verify_aud": False},
             )
             return decoded
