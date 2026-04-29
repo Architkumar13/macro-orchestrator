@@ -22,9 +22,9 @@ class OrderExecutor:
 
     async def __call__(self, state: OrchestratorState) -> OrchestratorState:
         run_id = state["run_id"]
-        if state.get("hitl_status") == "rejected":
+        if state.get("hitl_status") != "approved":
             await self._runs.set_status(run_id, "abandoned")
-            return {**state, "final_order_id": None}
+            return state
 
         proposed_id = state.get("proposed_order_id")
         if proposed_id is None:
@@ -38,10 +38,10 @@ class OrderExecutor:
 
         result: OrderResult
         if proposed["type"] == "food":
-            first = proposed["items"][0]
+            item = proposed["items"][0]
             result = await self._mcp.place_food_order(
-                restaurant_id=first["restaurant_id"],
-                items=proposed["items"],
+                restaurant_id=item["restaurant_id"],
+                items=[{"item_id": item["item_id"], "qty": item["qty"]}],
             )
         else:
             items = [ProposedCartItem(**i) for i in proposed["items"]]
