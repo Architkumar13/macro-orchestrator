@@ -58,7 +58,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           api.NewRouter(repository, cfg.ClerkJWKSURL),
+		Handler:           api.NewRouter(repository, cfg.ClerkJWKSURL, cfg.WebURL),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

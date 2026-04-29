@@ -11,6 +11,7 @@ type Config struct {
 	ClerkJWKSURL    string
 	WebhookSecret   string
 	OrchestratorURL string
+	WebURL          string
 	Port            string
 	LogLevel        string
 }
@@ -22,6 +23,7 @@ func Load() (*Config, error) {
 		ClerkJWKSURL:    os.Getenv("CLERK_JWKS_URL"),
 		WebhookSecret:   os.Getenv("INVENTORY_WEBHOOK_SECRET"),
 		OrchestratorURL: os.Getenv("ORCHESTRATOR_URL"),
+		WebURL:          envOr("WEB_URL", "http://localhost:3000"),
 		Port:            envOr("PORT", "8080"),
 		LogLevel:        envOr("LOG_LEVEL", "info"),
 	}
