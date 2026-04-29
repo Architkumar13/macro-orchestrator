@@ -23,6 +23,31 @@ SYSTEM_PROMPT = (
 )
 
 
+def _parse_choice(chosen: dict[str, Any]) -> int:
+    try:
+        return int(chosen["chosen_index"])
+    except (KeyError, TypeError, ValueError):
+        return 0
+
+
+def _format_meal_line(i: int, m: MealCandidate) -> str:
+    protein = (
+        m.estimated_protein_g
+        if m.estimated_protein_g is not None
+        else "unknown"
+    )
+    cal = (
+        m.estimated_calories
+        if m.estimated_calories is not None
+        else "unknown"
+    )
+    return (
+        f"[{i}] {m.restaurant_name} -- {m.item.name} "
+        f"(INR {m.item.price_inr}, ~{protein}g protein, ~{cal} cal): "
+        f"{m.item.description}"
+    )
+
+
 class Recommender:
     def __init__(
         self,
@@ -40,28 +65,13 @@ class Recommender:
         if not meals:
             return {**state, "error": "no_meals_match"}
 
-        def _line(i: int, m: MealCandidate) -> str:
-            protein = (
-                m.estimated_protein_g
-                if m.estimated_protein_g is not None
-                else "unknown"
-            )
-            cal = (
-                m.estimated_calories
-                if m.estimated_calories is not None
-                else "unknown"
-            )
-            return (
-                f"[{i}] {m.restaurant_name} -- {m.item.name} "
-                f"(INR {m.item.price_inr}, ~{protein}g protein, ~{cal} cal): "
-                f"{m.item.description}"
-            )
-
-        prompt_meals = "\n".join(_line(i, m) for i, m in enumerate(meals))
+        prompt_meals = "\n".join(
+            _format_meal_line(i, m) for i, m in enumerate(meals)
+        )
         chosen = await self._llm.chat_json(
             system=SYSTEM_PROMPT, user=prompt_meals, schema=CHOICE_SCHEMA
         )
-        idx = max(0, min(int(chosen["chosen_index"]), len(meals) - 1))
+        idx = max(0, min(_parse_choice(chosen), len(meals) - 1))
         chosen_meal = meals[idx]
 
         proposed_id = await self._proposed.create(

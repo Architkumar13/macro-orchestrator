@@ -66,3 +66,25 @@ async def test_recommender_errors_when_no_validated_meals() -> None:
         }
     )
     assert out["error"] == "no_meals_match"
+
+
+@pytest.mark.asyncio
+async def test_recommender_falls_back_to_first_meal_on_malformed_llm_output() -> None:
+    llm = MagicMock()
+    llm.chat_json = AsyncMock(return_value={"rationale": "no index returned"})
+    proposed_repo = MagicMock()
+    proposed_repo.create = AsyncMock(return_value="proposed_xyz")
+    runs_repo = MagicMock()
+    runs_repo.set_status = AsyncMock()
+
+    node = Recommender(llm=llm, proposed_repo=proposed_repo, runs_repo=runs_repo)
+    out = await node(
+        {
+            "user_id": "u1",
+            "run_id": "r1",
+            "graph_type": "daily_sync",
+            "validated_meals": [_c("A", 25), _c("B", 38)],
+        }
+    )
+    assert out["recommended_meal"].restaurant_name == "A"
+    assert out["proposed_order_id"] == "proposed_xyz"
