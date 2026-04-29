@@ -1,0 +1,16 @@
+{
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "toolu_01",
+      "name": "emit_ingredients",
+      "input": {
+        "ingredients": [
+          {"name": "chicken breast", "qty_text": "500g", "confidence": 0.95},
+          {"name": "iceberg lettuce", "qty_text": "1 head", "confidence": 0.9},
+          {"name": "olive oil", "qty_text": "2 tbsp", "confidence": 0.85}
+        ]
+      }
+    }
+  ]
+}

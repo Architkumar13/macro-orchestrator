@@ -1,0 +1,107 @@
+import base64
+from typing import Any, cast
+
+from anthropic import AsyncAnthropic
+from anthropic.types import ToolChoiceToolParam, ToolParam, ToolUseBlock
+
+from app.domain.types import IngredientItem
+
+EXTRACT_TOOL: ToolParam = {
+    "name": "emit_ingredients",
+    "description": "Emit the list of distinct raw ingredients you see in the image.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "ingredients": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "qty_text": {"type": "string"},
+                        "confidence": {"type": "number"},
+                    },
+                    "required": ["name", "qty_text"],
+                },
+            }
+        },
+        "required": ["ingredients"],
+    },
+}
+
+_EXTRACT_TOOL_CHOICE: ToolChoiceToolParam = {
+    "type": "tool",
+    "name": "emit_ingredients",
+}
+
+
+class AnthropicProvider:
+    name = "anthropic"
+
+    def __init__(
+        self,
+        api_key: str,
+        client: Any | None = None,
+        model: str = "claude-haiku-4-5",
+    ) -> None:
+        self._client: Any = client or AsyncAnthropic(api_key=api_key)
+        self._model = model
+
+    async def extract_ingredients(self, image_bytes: bytes) -> list[IngredientItem]:
+        b64 = base64.b64encode(image_bytes).decode()
+        response = await self._client.messages.create(
+            model=self._model,
+            max_tokens=1024,
+            tools=[EXTRACT_TOOL],
+            tool_choice=_EXTRACT_TOOL_CHOICE,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/jpeg",
+                                "data": b64,
+                            },
+                        },
+                        {
+                            "type": "text",
+                            "text": (
+                                "List every distinct raw ingredient you can see in this dish. "
+                                "Estimate quantities in everyday units. "
+                                "Use the emit_ingredients tool."
+                            ),
+                        },
+                    ],
+                }
+            ],
+        )
+        for block in response.content:
+            if isinstance(block, ToolUseBlock) or getattr(block, "type", None) == "tool_use":
+                raw_input = cast(dict[str, Any], block.input)
+                return [IngredientItem(**i) for i in raw_input["ingredients"]]
+        return []
+
+    async def chat_json(
+        self, *, system: str, user: str, schema: dict[str, Any]
+    ) -> dict[str, Any]:
+        emit_tool: ToolParam = {
+            "name": "emit",
+            "description": "Emit the structured response.",
+            "input_schema": schema,
+        }
+        emit_tool_choice: ToolChoiceToolParam = {"type": "tool", "name": "emit"}
+        response = await self._client.messages.create(
+            model=self._model,
+            max_tokens=2048,
+            system=system,
+            tools=[emit_tool],
+            tool_choice=emit_tool_choice,
+            messages=[{"role": "user", "content": user}],
+        )
+        for block in response.content:
+            if isinstance(block, ToolUseBlock) or getattr(block, "type", None) == "tool_use":
+                return cast(dict[str, Any], block.input)
+        raise ValueError("Anthropic returned no tool_use block")
