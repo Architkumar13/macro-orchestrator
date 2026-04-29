@@ -13,6 +13,7 @@ from app.routes import goals as goals_routes
 from app.routes import intake as intake_routes
 from app.routes import orders as orders_routes
 from app.routes import pantry as pantry_routes
+from app.routes import proposed_orders as proposed_orders_routes
 from app.routes import sync as sync_routes
 from app.routes import webhooks as webhook_routes
 
@@ -44,6 +45,7 @@ app.include_router(goals_routes.router)
 app.include_router(intake_routes.router)
 app.include_router(sync_routes.router)
 app.include_router(orders_routes.router)
+app.include_router(proposed_orders_routes.router)
 app.include_router(pantry_routes.router)
 app.include_router(webhook_routes.router)
 
