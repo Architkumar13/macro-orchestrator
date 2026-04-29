@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: -apple-system, sans-serif; padding: 24px; max-width: 540px;">
+  <h2 style="color:#0f172a;">Tonight's macro nudge</h2>
+  <p>You have <strong>{{ remaining_protein }}g of protein</strong> remaining today
+     and <strong>{{ remaining_calories }}</strong> calories to play with.</p>
+  {% if recommended %}
+  <p>I found <strong>{{ recommended.name }}</strong>
+     ({{ recommended.protein_g }}g protein, {{ recommended.calories }} cal,
+     INR {{ recommended.price_inr }}) at <em>{{ recommended.restaurant }}</em>.</p>
+  <p>
+    <a href="{{ approval_url }}"
+       style="background:#0f172a;color:#fff;padding:12px 20px;border-radius:8px;
+              text-decoration:none;display:inline-block;">
+       Review & approve
+    </a>
+  </p>
+  {% else %}
+  <p>No nearby meal currently fits your remaining macros under your calorie cap.
+     Open the dashboard to refresh.</p>
+  {% endif %}
+  <p style="color:#64748b;font-size:12px;margin-top:32px;">
+    Macro-Orchestrator -- this is an automated 5pm nudge based on your goals.
+  </p>
+</body>
+</html>
