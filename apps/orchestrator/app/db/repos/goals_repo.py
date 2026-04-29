@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -12,7 +11,6 @@ class GoalsRepo:
 
     async def upsert(self, goals: GoalsDoc) -> None:
         doc = goals.model_dump()
-        doc["updated_at"] = datetime.utcnow()
         await self.col.update_one(
             {"user_id": goals.user_id}, {"$set": doc}, upsert=True
         )

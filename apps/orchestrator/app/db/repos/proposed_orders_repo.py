@@ -3,6 +3,7 @@ from typing import Any, Literal
 
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import ReturnDocument
 
 HITL_TTL_HOURS = 24
 
@@ -52,6 +53,6 @@ class ProposedOrdersRepo:
                 "created_at": {"$gt": cutoff},
             },
             {"$set": {"status": status, "decided_at": datetime.utcnow()}},
-            return_document=True,
+            return_document=ReturnDocument.AFTER,
         )
         return result

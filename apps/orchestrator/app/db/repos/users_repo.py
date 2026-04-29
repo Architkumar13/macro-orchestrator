@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import ReturnDocument
 
 
 class UsersRepo:
@@ -21,7 +22,7 @@ class UsersRepo:
                 }
             },
             upsert=True,
-            return_document=True,
+            return_document=ReturnDocument.AFTER,
         )
         return doc
 
