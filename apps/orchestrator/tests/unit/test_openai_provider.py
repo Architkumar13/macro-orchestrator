@@ -82,3 +82,18 @@ async def test_chat_json_raises_on_malformed_response() -> None:
     provider = OpenAIProvider(api_key="test", client=fake_client)
     with pytest.raises(ValueError, match="OpenAIProvider"):
         await provider.chat_json(system="s", user="u", schema={"type": "object"})
+
+
+@pytest.mark.asyncio
+async def test_extract_raises_on_none_content() -> None:
+    msg = MagicMock(content=None)
+    choice = MagicMock(message=msg, finish_reason="content_filter")
+    fake_response = MagicMock(choices=[choice])
+    fake_completions = MagicMock()
+    fake_completions.create = AsyncMock(return_value=fake_response)
+    fake_chat = MagicMock(completions=fake_completions)
+    fake_client = MagicMock(chat=fake_chat)
+
+    provider = OpenAIProvider(api_key="test", client=fake_client)
+    with pytest.raises(ValueError, match="OpenAIProvider: model returned no text content"):
+        await provider.extract_ingredients(b"fake")

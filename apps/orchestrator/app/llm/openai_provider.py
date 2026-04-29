@@ -1,12 +1,14 @@
 import base64
 import json
-from typing import Any, cast
+from typing import Any
 
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
 from app.domain.types import IngredientItem
 
+# OpenAI strict mode requires additionalProperties: False on every object level.
+# This schema is OpenAI-specific — Gemini's schema must NOT carry that keyword.
 INGREDIENTS_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -64,7 +66,12 @@ class OpenAIProvider:
                 },
             },
         )
-        content = cast(str, response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if content is None:
+            raise ValueError(
+                "OpenAIProvider: model returned no text content "
+                f"(finish_reason={response.choices[0].finish_reason!r})"
+            )
         try:
             data: dict[str, Any] = json.loads(content)
         except json.JSONDecodeError as exc:
@@ -92,7 +99,12 @@ class OpenAIProvider:
                 "json_schema": {"name": "out", "strict": True, "schema": schema},
             },
         )
-        content = cast(str, response.choices[0].message.content)
+        content = response.choices[0].message.content
+        if content is None:
+            raise ValueError(
+                "OpenAIProvider: model returned no text content "
+                f"(finish_reason={response.choices[0].finish_reason!r})"
+            )
         try:
             result: dict[str, Any] = json.loads(content)
         except json.JSONDecodeError as exc:
