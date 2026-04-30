@@ -17,6 +17,7 @@ from app.core.config import get_settings  # noqa: E402
 from app.core.logging import configure_logging, get_logger  # noqa: E402
 from app.db.client import close_db, get_db  # noqa: E402
 from app.db.indexes import ensure_indexes  # noqa: E402
+from app.routes import carts as carts_routes  # noqa: E402
 from app.routes import goals as goals_routes  # noqa: E402
 from app.routes import image_flow as image_flow_routes  # noqa: E402
 from app.routes import intake as intake_routes  # noqa: E402
@@ -50,6 +51,7 @@ app.add_middleware(
 )
 
 
+app.include_router(carts_routes.router)
 app.include_router(goals_routes.router)
 app.include_router(intake_routes.router)
 app.include_router(sync_routes.router)

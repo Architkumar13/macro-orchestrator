@@ -8,16 +8,17 @@ from functools import lru_cache
 
 from app.core.config import get_settings
 from app.db.client import get_db
+from app.db.repos.carts_repo import CartsRepo
 from app.db.repos.goals_repo import GoalsRepo
 from app.db.repos.intake_repo import IntakeRepo
 from app.db.repos.nutrition_cache_repo import NutritionCacheRepo
 from app.db.repos.orders_repo import OrdersRepo
 from app.db.repos.pantry_repo import PantryRepo
 from app.db.repos.proposed_orders_repo import ProposedOrdersRepo
+from app.db.repos.recipes_repo import RecipesRepo
 from app.db.repos.restock_events_repo import RestockEventsRepo
 from app.db.repos.runs_repo import RunsRepo
 from app.db.repos.users_repo import UsersRepo
-from app.db.repos.recipes_repo import RecipesRepo
 from app.integrations.inventory import InventoryClient
 from app.integrations.nutrition import NutritionEstimator
 from app.integrations.resend_client import ResendClient
@@ -25,6 +26,10 @@ from app.llm.factory import get_llm_provider
 from app.llm.provider import LLMProvider
 from app.mcp.client import MCPCommerceClient
 from app.mcp.factory import get_mcp_client
+
+
+def carts_repo() -> CartsRepo:
+    return CartsRepo(get_db())
 
 
 def goals_repo() -> GoalsRepo:
