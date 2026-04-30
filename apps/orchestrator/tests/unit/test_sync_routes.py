@@ -74,8 +74,8 @@ async def test_drive_emits_done_for_daily_sync(monkeypatch: MonkeyPatch) -> None
 async def test_drive_skips_unknown_nodes_in_cooking_mapping(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    """Nodes not in _COOKING_STATE_BY_NODE (e.g. legacy image_to_cart 'extractor')
-    should still produce a 'node' event but no 'cooking_state'."""
+    """Nodes not in _COOKING_STATE_BY_NODE (e.g. an unrecognised intermediate
+    node) should still produce a 'node' event but no 'cooking_state'."""
     published: list[dict[str, Any]] = []
     bus = MagicMock()
     bus.publish = AsyncMock(side_effect=lambda rid, msg: published.append(msg))
@@ -84,8 +84,11 @@ async def test_drive_skips_unknown_nodes_in_cooking_mapping(
     runs.set_status = AsyncMock()
     monkeypatch.setattr("app.routes.sync.runs_repo", lambda: runs)
 
-    graph = _FakeGraph([("updates", {"extractor": {}})])
-    await _drive(graph=graph, run_id="r1", initial={"graph_type": "image_to_cart"})
+    graph = _FakeGraph([("updates", {"unknown_node": {}})])
+    await _drive(graph=graph, run_id="r1", initial={"graph_type": "daily_sync"})
 
-    assert any(m.get("type") == "node" and m.get("node") == "extractor" for m in published)
+    assert any(
+        m.get("type") == "node" and m.get("node") == "unknown_node"
+        for m in published
+    )
     assert not any(m.get("type") == "cooking_state" for m in published)

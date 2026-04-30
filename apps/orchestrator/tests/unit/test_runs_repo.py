@@ -44,7 +44,7 @@ async def test_snapshot_appends_state():
 async def test_set_results_persists_to_run_doc() -> None:
     db = AsyncMongoMockClient()["test"]
     repo = RunsRepo(db)
-    await repo.create(run_id="r1", user_id="u1", graph="image_to_cart")
+    await repo.create(run_id="r1", user_id="u1", graph="cook_or_order")
     await repo.set_results(
         run_id="r1",
         results={"dish_name": "Biryani", "recipes": [], "restaurants": []},

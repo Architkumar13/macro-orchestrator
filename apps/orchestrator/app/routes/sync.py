@@ -2,7 +2,7 @@ import asyncio
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sse_starlette.sse import EventSourceResponse
 
 from app.core.deps import (
@@ -20,12 +20,8 @@ from app.core.sse import sse_bus
 from app.db.repos.runs_repo import RunsRepo
 from app.graphs.checkpointer import get_checkpointer
 from app.graphs.daily_sync import build_daily_sync_graph
-from app.graphs.image_to_cart import build_image_to_cart_graph
 
 router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
-
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
-ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp"}
 
 # Strong refs to background runners so the GC doesn't reap them mid-flight.
 _BACKGROUND: set[asyncio.Task[None]] = set()
@@ -46,30 +42,6 @@ async def start_daily_sync(
     run_id = str(uuid.uuid4())
     await runs.create(run_id=run_id, user_id=user_id, graph="daily_sync")
     _spawn(_run_daily_sync(run_id=run_id, user_id=user_id, llm_override=x_llm_provider))
-    return {"run_id": run_id}
-
-
-@router.post("/image")
-async def start_image_to_cart(
-    image: UploadFile = File(...),
-    user_id: str = Depends(require_user),
-    x_llm_provider: str | None = Header(default=None),
-    runs: RunsRepo = Depends(runs_repo),
-) -> dict[str, str]:
-    if image.content_type not in ALLOWED_MIME:
-        raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image must be JPEG/PNG/WebP"
-        )
-    body = await image.read()
-    if len(body) > MAX_IMAGE_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "image >5MB")
-    run_id = str(uuid.uuid4())
-    await runs.create(run_id=run_id, user_id=user_id, graph="image_to_cart")
-    _spawn(
-        _run_image_to_cart(
-            run_id=run_id, user_id=user_id, image_bytes=body, llm_override=x_llm_provider
-        )
-    )
     return {"run_id": run_id}
 
 
@@ -132,29 +104,14 @@ async def _run_daily_sync(
     await _drive(graph=graph, run_id=run_id, initial=state)
 
 
-async def _run_image_to_cart(
-    *, run_id: str, user_id: str, image_bytes: bytes, llm_override: str | None
-) -> None:
-    graph = build_image_to_cart_graph(
-        mcp=mcp_client(),
-        llm=llm_provider(override=llm_override),
-        proposed_repo=proposed_repo(),
-        runs_repo=runs_repo(),
-        orders_repo=orders_repo(),
-        checkpointer=await get_checkpointer(),
-    )
-    state: dict[str, Any] = {
-        "user_id": user_id,
-        "run_id": run_id,
-        "graph_type": "image_to_cart",
-        "image_bytes": image_bytes,
-    }
-    await _drive(graph=graph, run_id=run_id, initial=state)
-
-
 _GRAPH_ERROR_MESSAGES = {
-    "goals_not_set": "Set your protein and calorie targets in onboarding before running a sync.",
-    "no_meals_match": "No restaurant meals matched your remaining macros. Try logging more intake or relaxing your target.",
+    "goals_not_set": (
+        "Set your protein and calorie targets in onboarding before running a sync."
+    ),
+    "no_meals_match": (
+        "No restaurant meals matched your remaining macros. "
+        "Try logging more intake or relaxing your target."
+    ),
 }
 
 _COOKING_STATE_BY_NODE: dict[str, dict[str, Any]] = {

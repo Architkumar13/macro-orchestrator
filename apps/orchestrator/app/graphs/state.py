@@ -5,7 +5,6 @@ from app.domain.types import (
     IngredientItem,
     MacroSummary,
     MealCandidate,
-    ProposedCartItem,
     RecipeVariation,
 )
 
@@ -15,7 +14,7 @@ class OrchestratorState(TypedDict, total=False):
     run_id: str
     user_id: str
     clerk_jwt: str
-    graph_type: Literal["daily_sync", "image_to_cart", "cook_or_order"]
+    graph_type: Literal["daily_sync", "cook_or_order"]
 
     # daily_sync
     goals: GoalsDoc
@@ -25,13 +24,8 @@ class OrchestratorState(TypedDict, total=False):
     validated_meals: list[MealCandidate]
     recommended_meal: MealCandidate | None
 
-    # image_to_cart
-    image_sha256: str
+    # cook_or_order
     image_bytes: bytes
-    extracted_ingredients: list[IngredientItem]
-    matched_skus: list[ProposedCartItem]
-
-    # cook_or_order results
     dish_name: str
     ingredients: list[IngredientItem]
     recipes: list[RecipeVariation]
