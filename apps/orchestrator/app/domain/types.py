@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class GoalsDoc(BaseModel):
@@ -123,3 +123,43 @@ class LowStockEvent(BaseModel):
     threshold_qty: float
     event_id: str
     fired_at: datetime
+
+
+RecipeKind = Literal[
+    "15_min_hack",
+    "classic_ghar",
+    "dhaba_style",
+    "macro_boost",
+    "sattvik_jain",
+    "pressure_cooker",
+]
+
+
+class RecipeIngredient(BaseModel):
+    name: str
+    qty_value: float
+    qty_unit: str
+    in_pantry: bool = False
+
+
+class RecipeVariation(BaseModel):
+    kind: RecipeKind
+    title: str
+    summary: str
+    time_min: int
+    instructions: list[str]
+    ingredients: list[RecipeIngredient]
+    macros: MacroSummary | None = None
+    notes: str | None = None
+
+
+class RecipeBundle(BaseModel):
+    dish_name: str
+    variations: list[RecipeVariation]
+
+    @field_validator("variations")
+    @classmethod
+    def must_include_classic_ghar(cls, v: list[RecipeVariation]) -> list[RecipeVariation]:
+        if not any(r.kind == "classic_ghar" for r in v):
+            raise ValueError("RecipeBundle must include a classic_ghar variation")
+        return v
