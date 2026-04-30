@@ -35,6 +35,38 @@ _EXTRACT_TOOL_CHOICE: ToolChoiceToolParam = {
     "name": "emit_ingredients",
 }
 
+IDENTIFY_TOOL: ToolParam = {
+    "name": "emit_dish_and_ingredients",
+    "description": "Identify the dish in the photo and emit its raw ingredients.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "dish_name": {
+                "type": "string",
+                "description": "Common name of the dish, e.g. 'Butter Chicken'.",
+            },
+            "ingredients": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "qty_text": {"type": "string"},
+                        "confidence": {"type": "number"},
+                    },
+                    "required": ["name", "qty_text"],
+                },
+            },
+        },
+        "required": ["dish_name", "ingredients"],
+    },
+}
+
+_IDENTIFY_TOOL_CHOICE: ToolChoiceToolParam = {
+    "type": "tool",
+    "name": "emit_dish_and_ingredients",
+}
+
 
 def _sniff_image_media_type(image_bytes: bytes) -> str:
     """Detect image format from magic bytes. Anthropic rejects with 400 if the
@@ -108,6 +140,56 @@ class AnthropicProvider:
                         f"AnthropicProvider: unexpected tool input shape: {raw_input!r}"
                     ) from exc
         return []
+
+    async def identify_dish_and_ingredients(
+        self, image_bytes: bytes
+    ) -> tuple[str, list[IngredientItem]]:
+        media_type = _sniff_image_media_type(image_bytes)
+        b64 = base64.b64encode(image_bytes).decode()
+        response = await self._client.messages.create(
+            model=self._model,
+            max_tokens=1024,
+            tools=[IDENTIFY_TOOL],
+            tool_choice=_IDENTIFY_TOOL_CHOICE,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": media_type,
+                            "data": b64,
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "text": (
+                            "Identify the dish shown in this image and list every distinct "
+                            "raw ingredient. Use the emit_dish_and_ingredients tool. "
+                            "Use the dish's common name (e.g. 'Butter Chicken')."
+                        ),
+                    },
+                ],
+            }],
+        )
+        for block in response.content:
+            is_tool_use = (
+                isinstance(block, ToolUseBlock)
+                or getattr(block, "type", None) == "tool_use"
+            )
+            if is_tool_use and getattr(block, "name", None) == "emit_dish_and_ingredients":
+                raw_input = cast(dict[str, Any], block.input)
+                try:
+                    ingredients = [IngredientItem(**i) for i in raw_input["ingredients"]]
+                    return raw_input["dish_name"], ingredients
+                except (KeyError, TypeError, ValidationError) as exc:
+                    raise ValueError(
+                        f"AnthropicProvider: unexpected tool input: {raw_input!r}"
+                    ) from exc
+        raise ValueError(
+            "AnthropicProvider: no emit_dish_and_ingredients tool_use block in response"
+        )
 
     async def chat_json(
         self, *, system: str, user: str, schema: dict[str, Any]

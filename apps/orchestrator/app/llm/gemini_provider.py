@@ -25,6 +25,26 @@ INGREDIENTS_SCHEMA: dict[str, Any] = {
     "required": ["ingredients"],
 }
 
+IDENTIFY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "dish_name": {"type": "string"},
+        "ingredients": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "qty_text": {"type": "string"},
+                    "confidence": {"type": "number"},
+                },
+                "required": ["name", "qty_text"],
+            },
+        },
+    },
+    "required": ["dish_name", "ingredients"],
+}
+
 
 class GeminiProvider:
     name = "gemini"
@@ -63,6 +83,34 @@ class GeminiProvider:
             ) from exc
         try:
             return [IngredientItem(**i) for i in data["ingredients"]]
+        except (KeyError, TypeError, ValidationError) as exc:
+            raise ValueError(
+                f"GeminiProvider: unexpected response shape: {data!r}"
+            ) from exc
+
+    async def identify_dish_and_ingredients(
+        self, image_bytes: bytes
+    ) -> tuple[str, list[IngredientItem]]:
+        prompt = (
+            "Identify the dish in this image (common name) and list every distinct "
+            "raw ingredient with approximate quantities. Return only JSON."
+        )
+        response = await self._model.generate_content_async(
+            [{"mime_type": "image/jpeg", "data": image_bytes}, prompt],
+            generation_config={
+                "response_mime_type": "application/json",
+                "response_schema": IDENTIFY_SCHEMA,
+            },
+        )
+        try:
+            data: dict[str, Any] = json.loads(response.text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"GeminiProvider: failed to parse JSON from response: {response.text!r}"
+            ) from exc
+        try:
+            ingredients = [IngredientItem(**i) for i in data["ingredients"]]
+            return data["dish_name"], ingredients
         except (KeyError, TypeError, ValidationError) as exc:
             raise ValueError(
                 f"GeminiProvider: unexpected response shape: {data!r}"

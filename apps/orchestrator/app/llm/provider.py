@@ -10,6 +10,12 @@ class LLMProvider(Protocol):
         """Vision -> structured list of raw ingredients with qty + confidence."""
         ...
 
+    async def identify_dish_and_ingredients(
+        self, image_bytes: bytes
+    ) -> tuple[str, list[IngredientItem]]:
+        """Vision -> (dish_name, raw ingredients). Single LLM call returning both."""
+        ...
+
     async def chat_json(
         self, *, system: str, user: str, schema: dict[str, Any]
     ) -> dict[str, Any]:

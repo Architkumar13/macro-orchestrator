@@ -15,7 +15,7 @@ class OrchestratorState(TypedDict, total=False):
     run_id: str
     user_id: str
     clerk_jwt: str
-    graph_type: Literal["daily_sync", "image_to_cart"]
+    graph_type: Literal["daily_sync", "image_to_cart", "cook_or_order"]
 
     # daily_sync
     goals: GoalsDoc
@@ -33,6 +33,7 @@ class OrchestratorState(TypedDict, total=False):
 
     # cook_or_order results
     dish_name: str
+    ingredients: list[IngredientItem]
     recipes: list[RecipeVariation]
     order_candidates: list[MealCandidate]
 
