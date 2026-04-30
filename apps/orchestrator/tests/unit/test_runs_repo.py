@@ -38,3 +38,18 @@ async def test_snapshot_appends_state():
     assert doc is not None
     assert len(doc["state_snapshots"]) == 1
     assert doc["state_snapshots"][0]["node"] == "Assessor"
+
+
+@pytest.mark.asyncio
+async def test_set_results_persists_to_run_doc() -> None:
+    db = AsyncMongoMockClient()["test"]
+    repo = RunsRepo(db)
+    await repo.create(run_id="r1", user_id="u1", graph="image_to_cart")
+    await repo.set_results(
+        run_id="r1",
+        results={"dish_name": "Biryani", "recipes": [], "restaurants": []},
+    )
+    doc = await repo.get("r1")
+    assert doc is not None
+    assert doc["results"]["dish_name"] == "Biryani"
+    assert "results_set_at" in doc

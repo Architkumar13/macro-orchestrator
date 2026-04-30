@@ -56,3 +56,9 @@ class RunsRepo:
                 }
             },
         )
+
+    async def set_results(self, *, run_id: str, results: dict[str, Any]) -> None:
+        await self.col.update_one(
+            {"run_id": run_id},
+            {"$set": {"results": results, "results_set_at": datetime.utcnow()}},
+        )
