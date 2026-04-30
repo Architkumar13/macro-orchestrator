@@ -160,6 +160,9 @@ class RecipeBundle(BaseModel):
     @field_validator("variations")
     @classmethod
     def must_include_classic_ghar(cls, v: list[RecipeVariation]) -> list[RecipeVariation]:
+        # Defense-in-depth. The recipe_generator's LLM prompt is the primary
+        # guarantee; this raises if the prompt is ever weakened or the LLM
+        # returns an empty bundle (caller should catch and surface gracefully).
         if not any(r.kind == "classic_ghar" for r in v):
             raise ValueError("RecipeBundle must include a classic_ghar variation")
         return v
@@ -173,6 +176,9 @@ class FoodCartLine(BaseModel):
 
 
 class FoodCart(BaseModel):
+    # Single-restaurant invariant (when lines exist, restaurant_id is set
+    # and matches every line) is enforced at the route layer, not here —
+    # this model is a transport container.
     user_id: str
     restaurant_id: str | None
     lines: list[FoodCartLine]
