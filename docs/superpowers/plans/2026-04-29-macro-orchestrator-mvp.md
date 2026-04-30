@@ -5179,6 +5179,8 @@ git commit -am "feat(orchestrator): pantry-view + low-stock webhook with HMAC + 
 
 ## Phase 12 — Daily Nudge Cron (APScheduler)
 
+> **DEFERRED (2026-04-30):** Skipped from the MVP execution order. See [`docs/superpowers/future-tasks.md`](../future-tasks.md). Earliest pickup is after Phase 14 Task 14.4 (onboarding captures `email_primary`); `_email_for` raises `NotImplementedError` until then. Nothing else in Phases 13–17 depends on this cron.
+
 ### Task 12.1: Daily nudge job
 
 **Files:**
