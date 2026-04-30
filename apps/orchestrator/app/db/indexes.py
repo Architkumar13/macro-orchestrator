@@ -39,3 +39,6 @@ async def ensure_indexes(db: AsyncIOMotorDatabase[dict[str, Any]]) -> None:
         IndexModel([("query_hash", ASCENDING)], unique=True),
         IndexModel([("fetched_at", ASCENDING)], expireAfterSeconds=86400),
     ])
+    await db.recipe_cache.create_indexes([
+        IndexModel([("created_at", ASCENDING)], expireAfterSeconds=86400, name="recipe_cache_ttl"),
+    ])
