@@ -27,6 +27,7 @@ class SSEBus:
 
     def __init__(self) -> None:
         self._queues: dict[str, list[asyncio.Queue[str]]] = {}
+        self._user_queues: dict[str, list[asyncio.Queue[str]]] = {}
 
     def subscribe(self, run_id: str) -> asyncio.Queue[str]:
         """Register a new subscriber. Caller MUST call ``unsubscribe`` when
@@ -66,6 +67,40 @@ class SSEBus:
                     extra={"run_id": run_id, "reason": "queue_full"},
                 )
                 self.unsubscribe(run_id, q)
+
+    def subscribe_user(self, user_id: str) -> asyncio.Queue[str]:
+        """Subscribe to cross-run events for a user (cart updates, HITL prompts).
+
+        Caller is responsible for unsubscribing when done. Useful for the
+        navbar cart badge and HITL toaster, which both need updates regardless
+        of which run produced them.
+        """
+        q: asyncio.Queue[str] = asyncio.Queue(maxsize=_QUEUE_MAXSIZE)
+        self._user_queues.setdefault(user_id, []).append(q)
+        return q
+
+    def unsubscribe_user(self, user_id: str, q: asyncio.Queue[str]) -> None:
+        if user_id in self._user_queues and q in self._user_queues[user_id]:
+            self._user_queues[user_id].remove(q)
+            if not self._user_queues[user_id]:
+                del self._user_queues[user_id]
+
+    async def publish_user(self, user_id: str, event: dict[str, Any]) -> None:
+        """Fan out to every subscriber on this user's channel.
+
+        Same slow-consumer policy as `publish`: a queue at capacity is evicted
+        rather than allowed to block the producer.
+        """
+        payload = json.dumps(event)
+        for q in list(self._user_queues.get(user_id, ())):
+            try:
+                q.put_nowait(payload)
+            except asyncio.QueueFull:
+                _LOG.warning(
+                    "sse.user_subscriber_dropped",
+                    extra={"user_id": user_id, "reason": "queue_full"},
+                )
+                self.unsubscribe_user(user_id, q)
 
     async def stream(self, run_id: str) -> AsyncIterator[dict[str, str]]:
         q = self.subscribe(run_id)
