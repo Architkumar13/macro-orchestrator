@@ -56,3 +56,15 @@ class ProposedOrdersRepo:
             return_document=ReturnDocument.AFTER,
         )
         return result
+
+    async def mark_placed(
+        self, proposed_id: str, *, order_id: str | None
+    ) -> None:
+        await self.col.update_one(
+            {"_id": ObjectId(proposed_id)},
+            {"$set": {
+                "status": "placed",
+                "order_id": order_id,
+                "placed_at": datetime.utcnow(),
+            }},
+        )

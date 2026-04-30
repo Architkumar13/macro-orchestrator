@@ -1,10 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app.core.deps import carts_repo, mcp_client, runs_repo, sku_resolver
+from app.core.deps import (
+    carts_repo,
+    mcp_client,
+    proposed_repo,
+    runs_repo,
+    sku_resolver,
+)
 from app.core.security import require_user
 from app.core.sse import sse_bus
 from app.db.repos.carts_repo import CartsRepo
+from app.db.repos.proposed_orders_repo import ProposedOrdersRepo
 from app.db.repos.runs_repo import RunsRepo
 from app.domain.types import FoodCart, FoodCartLine, GroceryCart, GroceryCartLine
 from app.mcp.client import MCPCommerceClient
@@ -286,3 +293,79 @@ async def add_all_missing(
     await carts.save_grocery(cart)
     await sse_bus.publish_user(user_id, _grocery_badge(cart))
     return cart
+
+
+# ── Checkout (HITL trigger; non-FSM two-step) ──────────────────────────────
+
+
+class CheckoutResponse(BaseModel):
+    proposed_order_id: str
+
+
+@router.post("/food/checkout", response_model=CheckoutResponse)
+async def checkout_food(
+    user_id: str = Depends(require_user),
+    carts: CartsRepo = Depends(carts_repo),
+    proposed: ProposedOrdersRepo = Depends(proposed_repo),
+) -> CheckoutResponse:
+    cart = await carts.get_food(user_id)
+    if not cart.lines:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cart is empty")
+    items = [
+        {
+            "item_id": ln.item_id,
+            "name": ln.name,
+            "qty": ln.qty,
+            "price_inr": ln.price_inr,
+            "restaurant_id": cart.restaurant_id,
+        }
+        for ln in cart.lines
+    ]
+    pid = await proposed.create(
+        user_id=user_id,
+        run_id="cart",
+        type_="food",
+        items=items,
+        total_inr=cart.total_inr,
+        nutrition_summary=None,
+    )
+    await carts.clear_food(user_id)
+    await sse_bus.publish_user(
+        user_id,
+        {"type": "awaiting_hitl", "proposed_order_id": pid, "kind": "food"},
+    )
+    return CheckoutResponse(proposed_order_id=pid)
+
+
+@router.post("/grocery/checkout", response_model=CheckoutResponse)
+async def checkout_grocery(
+    user_id: str = Depends(require_user),
+    carts: CartsRepo = Depends(carts_repo),
+    proposed: ProposedOrdersRepo = Depends(proposed_repo),
+) -> CheckoutResponse:
+    cart = await carts.get_grocery(user_id)
+    if not cart.lines:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cart is empty")
+    items = [
+        {
+            "sku_id": ln.sku_id,
+            "name": ln.name,
+            "qty": ln.qty,
+            "price_inr": ln.price_inr,
+        }
+        for ln in cart.lines
+    ]
+    pid = await proposed.create(
+        user_id=user_id,
+        run_id="cart",
+        type_="instamart",
+        items=items,
+        total_inr=cart.total_inr,
+        nutrition_summary=None,
+    )
+    await carts.clear_grocery(user_id)
+    await sse_bus.publish_user(
+        user_id,
+        {"type": "awaiting_hitl", "proposed_order_id": pid, "kind": "grocery"},
+    )
+    return CheckoutResponse(proposed_order_id=pid)

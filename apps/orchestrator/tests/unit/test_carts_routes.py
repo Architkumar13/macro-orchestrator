@@ -7,8 +7,9 @@ from mongomock_motor import AsyncMongoMockClient
 from app.core import deps as deps_mod
 from app.core import security as security_mod
 from app.db.repos.carts_repo import CartsRepo
+from app.db.repos.proposed_orders_repo import ProposedOrdersRepo
 from app.db.repos.runs_repo import RunsRepo
-from app.domain.types import MenuItem, Product
+from app.domain.types import MenuItem, OrderResult, Product
 from app.main import app
 from app.services.sku_resolver import SkuResolution
 
@@ -18,6 +19,7 @@ def _client_and_runs(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untype
     db = AsyncMongoMockClient()["test"]
     repo = CartsRepo(db)
     runs = RunsRepo(db)
+    proposed = ProposedOrdersRepo(db)
 
     async def fake_user() -> str:
         return "u1"
@@ -50,9 +52,19 @@ def _client_and_runs(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untype
     fake_resolver = AsyncMock()
     fake_resolver.resolve = AsyncMock(side_effect=fake_resolve)
 
+    fake_mcp.place_food_order = AsyncMock(return_value=OrderResult(
+        order_id="ord_food_1", status="placed",
+        placed_at=__import__("datetime").datetime.utcnow(), raw={},
+    ))
+    fake_mcp.place_im_order = AsyncMock(return_value=OrderResult(
+        order_id="ord_im_1", status="placed",
+        placed_at=__import__("datetime").datetime.utcnow(), raw={},
+    ))
+
     app.dependency_overrides[security_mod.require_user] = fake_user
     app.dependency_overrides[deps_mod.carts_repo] = lambda: repo
     app.dependency_overrides[deps_mod.runs_repo] = lambda: runs
+    app.dependency_overrides[deps_mod.proposed_repo] = lambda: proposed
     app.dependency_overrides[deps_mod.mcp_client] = lambda: fake_mcp
     app.dependency_overrides[deps_mod.sku_resolver] = lambda: fake_resolver
     yield TestClient(app), runs
@@ -205,6 +217,87 @@ def test_grocery_add_increments_existing_line_on_repeat(client: TestClient) -> N
     cart = client.get("/api/v1/cart/grocery", headers=_hdr()).json()
     assert len(cart["lines"]) == 1
     assert cart["lines"][0]["qty"] == 2
+
+
+# ── Checkout (HITL trigger; non-FSM two-step) ──────────────────────────────
+
+
+def test_food_checkout_creates_proposed_order_and_clears_cart(
+    client: TestClient,
+) -> None:
+    client.post(
+        "/api/v1/cart/food/add",
+        headers=_hdr(),
+        json={"run_id": "r1", "restaurant_id": "rest_1", "item_id": "i1", "qty": 1},
+    )
+    r = client.post("/api/v1/cart/food/checkout", headers=_hdr())
+    assert r.status_code == 200
+    assert "proposed_order_id" in r.json()
+    cart = client.get("/api/v1/cart/food", headers=_hdr()).json()
+    assert cart["lines"] == []
+
+
+def test_food_checkout_rejects_empty_cart(client: TestClient) -> None:
+    r = client.post("/api/v1/cart/food/checkout", headers=_hdr())
+    assert r.status_code == 400
+
+
+def test_grocery_checkout_creates_proposed_order_and_clears_cart(
+    client: TestClient,
+) -> None:
+    client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "onion", "qty_value": 1, "qty_unit": "medium"},
+    )
+    r = client.post("/api/v1/cart/grocery/checkout", headers=_hdr())
+    assert r.status_code == 200
+    assert "proposed_order_id" in r.json()
+    cart = client.get("/api/v1/cart/grocery", headers=_hdr()).json()
+    assert cart["lines"] == []
+
+
+def test_approve_food_proposed_order_places_via_mcp(client: TestClient) -> None:
+    client.post(
+        "/api/v1/cart/food/add",
+        headers=_hdr(),
+        json={"run_id": "r1", "restaurant_id": "rest_1", "item_id": "i1", "qty": 1},
+    )
+    pid = client.post(
+        "/api/v1/cart/food/checkout", headers=_hdr()
+    ).json()["proposed_order_id"]
+    r = client.post(f"/api/v1/proposed-orders/{pid}/approve", headers=_hdr())
+    assert r.status_code == 200
+    assert r.json()["status"] == "placed"
+    assert r.json()["order_id"] == "ord_food_1"
+
+
+def test_approve_grocery_proposed_order_places_via_mcp(client: TestClient) -> None:
+    client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "onion", "qty_value": 1, "qty_unit": "medium"},
+    )
+    pid = client.post(
+        "/api/v1/cart/grocery/checkout", headers=_hdr()
+    ).json()["proposed_order_id"]
+    r = client.post(f"/api/v1/proposed-orders/{pid}/approve", headers=_hdr())
+    assert r.status_code == 200
+    assert r.json()["order_id"] == "ord_im_1"
+
+
+def test_approve_is_idempotent(client: TestClient) -> None:
+    client.post(
+        "/api/v1/cart/food/add",
+        headers=_hdr(),
+        json={"run_id": "r1", "restaurant_id": "rest_1", "item_id": "i1", "qty": 1},
+    )
+    pid = client.post(
+        "/api/v1/cart/food/checkout", headers=_hdr()
+    ).json()["proposed_order_id"]
+    first = client.post(f"/api/v1/proposed-orders/{pid}/approve", headers=_hdr())
+    second = client.post(f"/api/v1/proposed-orders/{pid}/approve", headers=_hdr())
+    assert first.json()["order_id"] == second.json()["order_id"]
 
 
 @pytest.mark.asyncio
