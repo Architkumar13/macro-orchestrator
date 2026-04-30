@@ -135,9 +135,16 @@ async def _run_image_to_cart(
     await _drive(graph=graph, run_id=run_id, initial=state)
 
 
+_GRAPH_ERROR_MESSAGES = {
+    "goals_not_set": "Set your protein and calorie targets in onboarding before running a sync.",
+    "no_meals_match": "No restaurant meals matched your remaining macros. Try logging more intake or relaxing your target.",
+}
+
+
 async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
     config = {"configurable": {"thread_id": run_id}}
     awaiting_hitl_emitted = False
+    error_emitted = False
     try:
         async for mode, payload in graph.astream(
             initial, config=config, stream_mode=["values", "updates"]
@@ -147,8 +154,8 @@ async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
                     await sse_bus.publish(
                         run_id, {"type": "node", "node": node, "status": "done"}
                     )
-            elif mode == "values" and payload.get("hitl_status") == "awaiting":
-                if not awaiting_hitl_emitted:
+            elif mode == "values":
+                if payload.get("hitl_status") == "awaiting" and not awaiting_hitl_emitted:
                     await sse_bus.publish(
                         run_id,
                         {
@@ -157,6 +164,17 @@ async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
                         },
                     )
                     awaiting_hitl_emitted = True
+                err = payload.get("error")
+                if err and not error_emitted:
+                    await sse_bus.publish(
+                        run_id,
+                        {
+                            "type": "error",
+                            "message": _GRAPH_ERROR_MESSAGES.get(err, err),
+                        },
+                    )
+                    error_emitted = True
+                    await runs_repo().set_status(run_id, "failed")
         if not awaiting_hitl_emitted:
             await sse_bus.publish(run_id, {"type": "done"})
     except Exception as e:  # noqa: BLE001 — surface any graph error to the SSE stream

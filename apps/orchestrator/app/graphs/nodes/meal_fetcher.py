@@ -11,8 +11,11 @@ class MealFetcher:
         self._n = max_restaurants
 
     async def __call__(self, state: OrchestratorState) -> OrchestratorState:
+        # NB: query is a substring match against name/cuisine/descriptions in
+        # the mock fixture. "high protein" matches nothing; "protein" matches
+        # the fitness-oriented places we actually want here.
         restaurants = await self._mcp.search_restaurants(
-            location="Vashi, Navi Mumbai", query="high protein"
+            location="Vashi, Navi Mumbai", query="protein"
         )
         candidates: list[MealCandidate] = []
         for r in restaurants[: self._n]:

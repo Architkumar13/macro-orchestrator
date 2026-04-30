@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.domain.types import MacroSummary, MealCandidate, MenuItem
+from app.domain.types import GoalsDoc, MacroSummary, MealCandidate, MenuItem
 from app.graphs.nodes.nutrition_validator import NutritionValidator
 from app.graphs.state import OrchestratorState
 from app.integrations.nutrition import NutritionResult
@@ -38,7 +38,9 @@ async def test_validator_keeps_meals_above_protein_threshold() -> None:
     estimator.estimate = AsyncMock(side_effect=estimate)
 
     node = NutritionValidator(estimator=estimator)
+    # Floor = 0.15 * 100 = 15g — pasta (10g) fails, chicken (40g) passes.
     state: OrchestratorState = {
+        "goals": GoalsDoc(user_id="u1", protein_g=100, calories_max=2000),
         "remaining_macros": MacroSummary(protein_g=50, calories=900),
         "candidate_meals": [
             _candidate("Chicken Salad", "500g chicken breast salad"),
@@ -61,6 +63,7 @@ async def test_validator_marks_unverified_on_estimator_failure() -> None:
     estimator.estimate = AsyncMock(side_effect=RuntimeError("LLM down"))
     node = NutritionValidator(estimator=estimator)
     state: OrchestratorState = {
+        "goals": GoalsDoc(user_id="u1", protein_g=100, calories_max=2000),
         "remaining_macros": MacroSummary(protein_g=50, calories=900),
         "candidate_meals": [_candidate("Wrap", "high-protein wrap")],
         "user_id": "u1",
