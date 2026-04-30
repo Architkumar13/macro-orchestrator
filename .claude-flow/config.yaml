@@ -10,28 +10,28 @@ swarm:
   coordinationStrategy: consensus
 
 memory:
-  backend: memory
-  enableHNSW: false
+  backend: hybrid
+  enableHNSW: true
   persistPath: .claude-flow/data
   cacheSize: 100
   # ADR-049: Self-Learning Memory
   learningBridge:
-    enabled: false
+    enabled: true
     sonaMode: balanced
     confidenceDecayRate: 0.005
     accessBoostAmount: 0.03
     consolidationThreshold: 10
   memoryGraph:
-    enabled: false
+    enabled: true
     pageRankDamping: 0.85
     maxNodes: 5000
     similarityThreshold: 0.8
   agentScopes:
-    enabled: false
+    enabled: true
     defaultScope: project
 
 neural:
-  enabled: false
+  enabled: true
   modelPath: .claude-flow/neural
 
 hooks:

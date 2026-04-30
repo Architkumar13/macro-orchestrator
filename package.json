@@ -8,6 +8,12 @@
     "lint": "pnpm --filter '*' lint",
     "test": "pnpm --filter '*' test"
   },
-  "engines": { "node": ">=20", "pnpm": ">=9" },
-  "packageManager": "pnpm@10.33.2"
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@10.33.2",
+  "devDependencies": {
+    "@claude-flow/memory": "3.0.0-alpha.14"
+  }
 }

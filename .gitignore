@@ -39,8 +39,13 @@ playwright-report/
 
 # claude-flow / ruflo (runtime + local-only state)
 .claude/settings.local.json
+.claude/memory.db
+.claude/memory.db-journal
 .claude-flow/data/
 .claude-flow/logs/
 .claude-flow/sessions/
 .claude-flow/neural/
+.claude-flow/daemon.log
+.claude-flow/daemon.pid
+.swarm/
 CLAUDE.md.pre-flow.bak
