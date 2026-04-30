@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app.core.deps import carts_repo, mcp_client
+from app.core.deps import carts_repo, mcp_client, runs_repo, sku_resolver
 from app.core.security import require_user
 from app.core.sse import sse_bus
 from app.db.repos.carts_repo import CartsRepo
-from app.domain.types import FoodCart, FoodCartLine
+from app.db.repos.runs_repo import RunsRepo
+from app.domain.types import FoodCart, FoodCartLine, GroceryCart, GroceryCartLine
 from app.mcp.client import MCPCommerceClient
+from app.services.sku_resolver import SkuResolver
 
 router = APIRouter(prefix="/api/v1/cart", tags=["carts"])
 
@@ -121,3 +123,166 @@ async def get_food(
     carts: CartsRepo = Depends(carts_repo),
 ) -> FoodCart:
     return await carts.get_food(user_id)
+
+
+# ---------------------------------------------------------------------------
+# Grocery cart routes
+# ---------------------------------------------------------------------------
+
+
+class AddGroceryLineRequest(BaseModel):
+    ingredient_text: str
+    qty_value: float
+    qty_unit: str
+    source_recipe_id: str | None = None
+
+
+class RemoveGroceryLineRequest(BaseModel):
+    sku_id: str
+    qty: int | None = None
+
+
+class AddAllMissingRequest(BaseModel):
+    run_id: str
+    recipe_kind: str
+
+
+def _grocery_badge(cart: GroceryCart) -> dict[str, object]:
+    return {
+        "type": "cart_updated",
+        "cart_kind": "grocery",
+        "count": sum(line.qty for line in cart.lines),
+        "total_inr": cart.total_inr,
+    }
+
+
+@router.post("/grocery/add", response_model=GroceryCart)
+async def add_grocery_line(
+    body: AddGroceryLineRequest,
+    user_id: str = Depends(require_user),
+    carts: CartsRepo = Depends(carts_repo),
+    resolver: SkuResolver = Depends(sku_resolver),
+    mcp: MCPCommerceClient = Depends(mcp_client),
+) -> GroceryCart:
+    resolution = await resolver.resolve(
+        ingredient_text=body.ingredient_text,
+        desired_qty_value=body.qty_value,
+        qty_unit=body.qty_unit,
+    )
+    if resolution is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "no SKU matches this ingredient"
+        )
+    products = await mcp.search_instamart(body.ingredient_text)
+    sku = next((p for p in products if p.id == resolution.sku_id), None)
+    if sku is None:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "resolver returned an unknown sku_id",
+        )
+
+    cart = await carts.get_grocery(user_id)
+    line = next((ln for ln in cart.lines if ln.sku_id == sku.id), None)
+    if line is None:
+        cart.lines.append(
+            GroceryCartLine(
+                sku_id=sku.id,
+                name=sku.name,
+                qty=resolution.qty,
+                price_inr=sku.price_inr,
+                source_recipe_id=body.source_recipe_id,
+            )
+        )
+    else:
+        line.qty += resolution.qty
+    cart.total_inr = sum(ln.qty * ln.price_inr for ln in cart.lines)
+
+    await carts.save_grocery(cart)
+    await sse_bus.publish_user(user_id, _grocery_badge(cart))
+    return cart
+
+
+@router.post("/grocery/remove", response_model=GroceryCart)
+async def remove_grocery_line(
+    body: RemoveGroceryLineRequest,
+    user_id: str = Depends(require_user),
+    carts: CartsRepo = Depends(carts_repo),
+) -> GroceryCart:
+    cart = await carts.get_grocery(user_id)
+    line = next((ln for ln in cart.lines if ln.sku_id == body.sku_id), None)
+    if line is None:
+        return cart
+    if body.qty is None or line.qty <= body.qty:
+        cart.lines = [ln for ln in cart.lines if ln.sku_id != body.sku_id]
+    else:
+        line.qty -= body.qty
+    cart.total_inr = sum(ln.qty * ln.price_inr for ln in cart.lines)
+
+    await carts.save_grocery(cart)
+    await sse_bus.publish_user(user_id, _grocery_badge(cart))
+    return cart
+
+
+@router.get("/grocery", response_model=GroceryCart)
+async def get_grocery(
+    user_id: str = Depends(require_user),
+    carts: CartsRepo = Depends(carts_repo),
+) -> GroceryCart:
+    return await carts.get_grocery(user_id)
+
+
+@router.post("/grocery/add-all-missing", response_model=GroceryCart)
+async def add_all_missing(
+    body: AddAllMissingRequest,
+    user_id: str = Depends(require_user),
+    runs: RunsRepo = Depends(runs_repo),
+    carts: CartsRepo = Depends(carts_repo),
+    resolver: SkuResolver = Depends(sku_resolver),
+    mcp: MCPCommerceClient = Depends(mcp_client),
+) -> GroceryCart:
+    doc = await runs.get(body.run_id)
+    if doc is None or doc.get("user_id") != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
+    results = doc.get("results") or {}
+    recipe = next(
+        (r for r in results.get("recipes", []) if r.get("kind") == body.recipe_kind),
+        None,
+    )
+    if recipe is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "recipe kind not in this run"
+        )
+
+    cart = await carts.get_grocery(user_id)
+    for ing in recipe.get("ingredients", []):
+        if ing.get("in_pantry"):
+            continue
+        resolution = await resolver.resolve(
+            ingredient_text=ing["name"],
+            desired_qty_value=ing["qty_value"],
+            qty_unit=ing["qty_unit"],
+        )
+        if resolution is None:
+            continue
+        products = await mcp.search_instamart(ing["name"])
+        sku = next((p for p in products if p.id == resolution.sku_id), None)
+        if sku is None:
+            continue
+        line = next((ln for ln in cart.lines if ln.sku_id == sku.id), None)
+        if line is None:
+            cart.lines.append(
+                GroceryCartLine(
+                    sku_id=sku.id,
+                    name=sku.name,
+                    qty=resolution.qty,
+                    price_inr=sku.price_inr,
+                    source_recipe_id=body.run_id,
+                )
+            )
+        else:
+            line.qty += resolution.qty
+    cart.total_inr = sum(ln.qty * ln.price_inr for ln in cart.lines)
+
+    await carts.save_grocery(cart)
+    await sse_bus.publish_user(user_id, _grocery_badge(cart))
+    return cart

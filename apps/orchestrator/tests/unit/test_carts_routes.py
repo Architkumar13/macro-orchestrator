@@ -7,14 +7,17 @@ from mongomock_motor import AsyncMongoMockClient
 from app.core import deps as deps_mod
 from app.core import security as security_mod
 from app.db.repos.carts_repo import CartsRepo
-from app.domain.types import MenuItem
+from app.db.repos.runs_repo import RunsRepo
+from app.domain.types import MenuItem, Product
 from app.main import app
+from app.services.sku_resolver import SkuResolution
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _client_and_runs(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     db = AsyncMongoMockClient()["test"]
     repo = CartsRepo(db)
+    runs = RunsRepo(db)
 
     async def fake_user() -> str:
         return "u1"
@@ -29,11 +32,41 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
                  description="cheesy", price_inr=200),
     ])
 
+    async def fake_search_instamart(query: str) -> list[Product]:
+        if query == "onion":
+            return [Product(
+                id="sku_onion_1kg", name="Onion 1kg", category="vegetables",
+                brand=None, unit="1kg", price_inr=40, thumbnail_url=None,
+            )]
+        return []
+
+    fake_mcp.search_instamart = AsyncMock(side_effect=fake_search_instamart)
+
+    async def fake_resolve(*, ingredient_text: str, **_: object) -> SkuResolution | None:
+        if ingredient_text == "onion":
+            return SkuResolution(sku_id="sku_onion_1kg", qty=1)
+        return None
+
+    fake_resolver = AsyncMock()
+    fake_resolver.resolve = AsyncMock(side_effect=fake_resolve)
+
     app.dependency_overrides[security_mod.require_user] = fake_user
     app.dependency_overrides[deps_mod.carts_repo] = lambda: repo
+    app.dependency_overrides[deps_mod.runs_repo] = lambda: runs
     app.dependency_overrides[deps_mod.mcp_client] = lambda: fake_mcp
-    yield TestClient(app)
+    app.dependency_overrides[deps_mod.sku_resolver] = lambda: fake_resolver
+    yield TestClient(app), runs
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(_client_and_runs: tuple[TestClient, RunsRepo]) -> TestClient:
+    return _client_and_runs[0]
+
+
+@pytest.fixture
+def runs(_client_and_runs: tuple[TestClient, RunsRepo]) -> RunsRepo:
+    return _client_and_runs[1]
 
 
 def _hdr() -> dict[str, str]:
@@ -133,3 +166,79 @@ def test_food_remove_clears_restaurant_when_last_line_drops(client: TestClient) 
     cart = r.json()
     assert cart["lines"] == []
     assert cart["restaurant_id"] is None
+
+
+# ── Grocery cart routes (Task 19) ──────────────────────────────────────────
+
+
+def test_grocery_add_resolves_sku_and_increments(client: TestClient) -> None:
+    r = client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "onion", "qty_value": 2, "qty_unit": "medium"},
+    )
+    assert r.status_code == 200
+    cart = client.get("/api/v1/cart/grocery", headers=_hdr()).json()
+    assert any(ln["sku_id"] == "sku_onion_1kg" for ln in cart["lines"])
+
+
+def test_grocery_add_returns_404_when_no_sku_match(client: TestClient) -> None:
+    r = client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "unobtainium", "qty_value": 1, "qty_unit": "x"},
+    )
+    assert r.status_code == 404
+
+
+def test_grocery_add_increments_existing_line_on_repeat(client: TestClient) -> None:
+    client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "onion", "qty_value": 1, "qty_unit": "medium"},
+    )
+    client.post(
+        "/api/v1/cart/grocery/add",
+        headers=_hdr(),
+        json={"ingredient_text": "onion", "qty_value": 1, "qty_unit": "medium"},
+    )
+    cart = client.get("/api/v1/cart/grocery", headers=_hdr()).json()
+    assert len(cart["lines"]) == 1
+    assert cart["lines"][0]["qty"] == 2
+
+
+@pytest.mark.asyncio
+async def test_grocery_add_all_missing_skips_in_pantry_and_unresolvable(
+    client: TestClient, runs: RunsRepo,
+) -> None:
+    """Recipe has 3 ingredients: tomato (in_pantry, skipped), onion (resolved),
+    unobtainium (no SKU match, skipped). Bulk endpoint adds only onion."""
+    await runs.create(run_id="r_recipe", user_id="u1", graph="cook_or_order")
+    await runs.set_results(
+        run_id="r_recipe",
+        results={
+            "dish_name": "test",
+            "recipes": [{
+                "kind": "classic_ghar", "title": "t", "summary": "s",
+                "time_min": 30, "instructions": ["x"],
+                "ingredients": [
+                    {"name": "tomato", "qty_value": 2, "qty_unit": "medium",
+                     "in_pantry": True},
+                    {"name": "onion", "qty_value": 1, "qty_unit": "medium",
+                     "in_pantry": False},
+                    {"name": "unobtainium", "qty_value": 1, "qty_unit": "x",
+                     "in_pantry": False},
+                ],
+            }],
+            "restaurants": [],
+        },
+    )
+    r = client.post(
+        "/api/v1/cart/grocery/add-all-missing",
+        headers=_hdr(),
+        json={"run_id": "r_recipe", "recipe_kind": "classic_ghar"},
+    )
+    assert r.status_code == 200
+    cart = r.json()
+    assert len(cart["lines"]) == 1
+    assert cart["lines"][0]["sku_id"] == "sku_onion_1kg"

@@ -26,6 +26,7 @@ from app.llm.factory import get_llm_provider
 from app.llm.provider import LLMProvider
 from app.mcp.client import MCPCommerceClient
 from app.mcp.factory import get_mcp_client
+from app.services.sku_resolver import SkuResolver
 
 
 def carts_repo() -> CartsRepo:
@@ -95,3 +96,7 @@ def recipes_repo() -> RecipesRepo:
 def inventory_client() -> InventoryClient:
     s = get_settings()
     return InventoryClient(base_url=s.inventory_base_url)
+
+
+def sku_resolver() -> SkuResolver:
+    return SkuResolver(llm=get_llm_provider(), mcp=get_mcp_client())
