@@ -73,6 +73,23 @@ async def start_image_to_cart(
     return {"run_id": run_id}
 
 
+@router.get("/{run_id}/results")
+async def get_results(
+    run_id: str,
+    user_id: str = Depends(require_user),
+    runs: RunsRepo = Depends(runs_repo),
+) -> dict[str, Any]:
+    doc = await runs.get(run_id)
+    if doc is None or doc.get("user_id") != user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
+    results = doc.get("results")
+    if results is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not ready")
+    if not isinstance(results, dict):
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "results malformed")
+    return results
+
+
 @router.get("/{run_id}/events")
 async def sse_events(
     run_id: str,

@@ -13,7 +13,7 @@ class RunsRepo:
         *,
         run_id: str,
         user_id: str,
-        graph: Literal["daily_sync", "image_to_cart"],
+        graph: Literal["daily_sync", "image_to_cart", "cook_or_order"],
     ) -> None:
         await self.col.insert_one(
             {

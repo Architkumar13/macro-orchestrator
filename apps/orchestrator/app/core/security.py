@@ -95,6 +95,21 @@ async def require_user_sse(
     return sub
 
 
+async def require_user_with_jwt(authorization: str = Header(...)) -> tuple[str, str]:
+    """Like require_user, but returns (user_id, raw_token) so downstream
+    workflows can forward the bearer to the inventory service over HTTPS.
+    """
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing Bearer token")
+    token = authorization.removeprefix("Bearer ")
+    verifier = await get_clerk_verifier()
+    claims = verifier.verify(token)
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing sub claim")
+    return sub, token
+
+
 def hmac_sign(secret: str, body: bytes) -> str:
     return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 

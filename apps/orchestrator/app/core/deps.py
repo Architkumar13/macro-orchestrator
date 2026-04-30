@@ -17,6 +17,8 @@ from app.db.repos.proposed_orders_repo import ProposedOrdersRepo
 from app.db.repos.restock_events_repo import RestockEventsRepo
 from app.db.repos.runs_repo import RunsRepo
 from app.db.repos.users_repo import UsersRepo
+from app.db.repos.recipes_repo import RecipesRepo
+from app.integrations.inventory import InventoryClient
 from app.integrations.nutrition import NutritionEstimator
 from app.integrations.resend_client import ResendClient
 from app.llm.factory import get_llm_provider
@@ -78,3 +80,13 @@ def llm_provider(override: str | None = None) -> LLMProvider:
 
 def mcp_client() -> MCPCommerceClient:
     return get_mcp_client()
+
+
+def recipes_repo() -> RecipesRepo:
+    return RecipesRepo(get_db())
+
+
+@lru_cache
+def inventory_client() -> InventoryClient:
+    s = get_settings()
+    return InventoryClient(base_url=s.inventory_base_url)

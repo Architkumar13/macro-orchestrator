@@ -35,6 +35,7 @@ class Settings(BaseSettings):
 
     # URLs
     web_url: str = "http://localhost:3000"
+    inventory_base_url: str = "http://localhost:8080"
 
     log_level: str = "INFO"
 
