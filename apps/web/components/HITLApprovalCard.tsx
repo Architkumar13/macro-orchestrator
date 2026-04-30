@@ -27,9 +27,14 @@ type ProposedOrder = {
 export function HITLApprovalCard({
   proposedId,
   onDecision,
+  kind,
 }: {
   proposedId: string;
   onDecision: (decision: "approved" | "rejected") => void;
+  /** When set, this card represents a cart-driven (non-FSM) HITL —
+   * approve hits /api/v1/proposed-orders/{id}/approve. Without it we use
+   * the legacy daily-sync /api/v1/orders/{id}/{action} endpoint. */
+  kind?: "food" | "grocery";
 }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
@@ -43,9 +48,17 @@ export function HITLApprovalCard({
   async function decide(action: "approve" | "reject") {
     setBusy(true);
     try {
-      await api.orch(`/api/v1/orders/${proposedId}/${action}`, {
-        method: "POST",
-      });
+      if (kind && action === "approve") {
+        await api.orch(`/api/v1/proposed-orders/${proposedId}/approve`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+      } else {
+        // Reject path and the daily-sync approve path share the legacy route.
+        await api.orch(`/api/v1/orders/${proposedId}/${action}`, {
+          method: "POST",
+        });
+      }
       onDecision(action === "approve" ? "approved" : "rejected");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Decision failed");
