@@ -51,3 +51,46 @@ async def test_remaining_clamps_to_zero_when_overshooting_goal() -> None:
     out = await svc.compute(user_id="u1")
     assert out["remaining_calories"] == 0
     assert out["remaining_protein_g"] == 0
+
+
+# ── HTTP route smoke-tests ────────────────────────────────────────────────
+
+
+def test_macros_remaining_endpoint_requires_auth() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app)
+    r = client.get("/api/v1/macros/remaining")
+    assert r.status_code in (401, 422)
+
+
+def test_macros_remaining_endpoint_returns_zeros_for_user_without_goals() -> None:
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.core import deps as deps_mod
+    from app.core import security as security_mod
+    from app.db.repos.goals_repo import GoalsRepo
+    from app.db.repos.intake_repo import IntakeRepo
+    from app.main import app
+
+    db = AsyncMongoMockClient()["test"]
+
+    async def fake_user() -> str:
+        return "u-without-goals"
+
+    app.dependency_overrides[security_mod.require_user] = fake_user
+    app.dependency_overrides[deps_mod.goals_repo] = lambda: GoalsRepo(db)
+    app.dependency_overrides[deps_mod.intake_repo] = lambda: IntakeRepo(db)
+    try:
+        client = TestClient(app)
+        r = client.get(
+            "/api/v1/macros/remaining", headers={"Authorization": "Bearer fake"}
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body == {"remaining_calories": 0, "remaining_protein_g": 0}
+    finally:
+        app.dependency_overrides.clear()

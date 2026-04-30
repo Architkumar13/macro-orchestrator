@@ -21,10 +21,12 @@ from app.routes import carts as carts_routes  # noqa: E402
 from app.routes import goals as goals_routes  # noqa: E402
 from app.routes import image_flow as image_flow_routes  # noqa: E402
 from app.routes import intake as intake_routes  # noqa: E402
+from app.routes import macros as macros_routes  # noqa: E402
 from app.routes import orders as orders_routes  # noqa: E402
 from app.routes import pantry as pantry_routes  # noqa: E402
 from app.routes import proposed_orders as proposed_orders_routes  # noqa: E402
 from app.routes import sync as sync_routes  # noqa: E402
+from app.routes import users_events as users_events_routes  # noqa: E402
 from app.routes import webhooks as webhook_routes  # noqa: E402
 
 log = get_logger(__name__)
@@ -56,9 +58,11 @@ app.include_router(goals_routes.router)
 app.include_router(intake_routes.router)
 app.include_router(sync_routes.router)
 app.include_router(image_flow_routes.router)
+app.include_router(macros_routes.router)
 app.include_router(orders_routes.router)
 app.include_router(proposed_orders_routes.router)
 app.include_router(pantry_routes.router)
+app.include_router(users_events_routes.router)
 app.include_router(webhook_routes.router)
 
 
