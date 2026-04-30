@@ -29,7 +29,9 @@ export type UserSSEEvent =
 export function useUserSSE(onEvent: (e: UserSSEEvent) => void): void {
   const { getToken } = useAuth();
   const handlerRef = useRef(onEvent);
-  handlerRef.current = onEvent;
+  useEffect(() => {
+    handlerRef.current = onEvent;
+  }, [onEvent]);
 
   useEffect(() => {
     let es: EventSource | null = null;
