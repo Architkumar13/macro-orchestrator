@@ -36,6 +36,20 @@ _EXTRACT_TOOL_CHOICE: ToolChoiceToolParam = {
 }
 
 
+def _sniff_image_media_type(image_bytes: bytes) -> str:
+    """Detect image format from magic bytes. Anthropic rejects with 400 if the
+    declared media_type doesn't match the bytes — don't trust client content_type."""
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image_bytes.startswith(b"GIF87a") or image_bytes.startswith(b"GIF89a"):
+        return "image/gif"
+    if image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    raise ValueError("Unsupported image format — must be JPEG/PNG/GIF/WebP")
+
+
 class AnthropicProvider:
     name = "anthropic"
 
@@ -49,6 +63,7 @@ class AnthropicProvider:
         self._model = model
 
     async def extract_ingredients(self, image_bytes: bytes) -> list[IngredientItem]:
+        media_type = _sniff_image_media_type(image_bytes)
         b64 = base64.b64encode(image_bytes).decode()
         response = await self._client.messages.create(
             model=self._model,
@@ -63,7 +78,7 @@ class AnthropicProvider:
                             "type": "image",
                             "source": {
                                 "type": "base64",
-                                "media_type": "image/jpeg",
+                                "media_type": media_type,
                                 "data": b64,
                             },
                         },

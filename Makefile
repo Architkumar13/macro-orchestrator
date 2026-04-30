@@ -1,9 +1,12 @@
 .PHONY: dev down test lint clean
 
+# Override INV_PORT if Apple's fpsd or another daemon squats on 8080.
+INV_PORT ?= 8080
+
 dev:
 	docker-compose up -d mongo
 	$(MAKE) -C apps/orchestrator dev &
-	$(MAKE) -C apps/inventory dev &
+	PORT=$(INV_PORT) $(MAKE) -C apps/inventory dev &
 	pnpm dev:web
 
 down:

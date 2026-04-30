@@ -1,21 +1,29 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import Any
+# truststore makes httpx/anthropic use the OS trust store (macOS Keychain,
+# Windows cert store, Linux ca-certificates) instead of certifi's bundled
+# roots — required behind corporate MITM proxies. Must run before any TLS
+# socket is created.
+import truststore
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+truststore.inject_into_ssl()
 
-from app.core.config import get_settings
-from app.core.logging import configure_logging, get_logger
-from app.db.client import close_db, get_db
-from app.db.indexes import ensure_indexes
-from app.routes import goals as goals_routes
-from app.routes import intake as intake_routes
-from app.routes import orders as orders_routes
-from app.routes import pantry as pantry_routes
-from app.routes import proposed_orders as proposed_orders_routes
-from app.routes import sync as sync_routes
-from app.routes import webhooks as webhook_routes
+from collections.abc import AsyncIterator  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+from typing import Any  # noqa: E402
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from app.core.config import get_settings  # noqa: E402
+from app.core.logging import configure_logging, get_logger  # noqa: E402
+from app.db.client import close_db, get_db  # noqa: E402
+from app.db.indexes import ensure_indexes  # noqa: E402
+from app.routes import goals as goals_routes  # noqa: E402
+from app.routes import intake as intake_routes  # noqa: E402
+from app.routes import orders as orders_routes  # noqa: E402
+from app.routes import pantry as pantry_routes  # noqa: E402
+from app.routes import proposed_orders as proposed_orders_routes  # noqa: E402
+from app.routes import sync as sync_routes  # noqa: E402
+from app.routes import webhooks as webhook_routes  # noqa: E402
 
 log = get_logger(__name__)
 
