@@ -140,6 +140,19 @@ _GRAPH_ERROR_MESSAGES = {
     "no_meals_match": "No restaurant meals matched your remaining macros. Try logging more intake or relaxing your target.",
 }
 
+_COOKING_STATE_BY_NODE: dict[str, dict[str, Any]] = {
+    # cook_or_order graph
+    "vision": {"label": "Tasting the picture", "step": 1, "of": 3},
+    "recipe_generator": {"label": "Cooking up options", "step": 2, "of": 3},
+    "restaurant_finder": {"label": "Cooking up options", "step": 2, "of": 3},
+    "assembler": {"label": "Plating up", "step": 3, "of": 3},
+    # daily_sync graph
+    "assessor": {"label": "Reading your goals", "step": 1, "of": 3},
+    "fetcher": {"label": "Cooking up options", "step": 2, "of": 3},
+    "validator": {"label": "Cooking up options", "step": 2, "of": 3},
+    "recommender": {"label": "Plating up", "step": 3, "of": 3},
+}
+
 
 async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
     config = {"configurable": {"thread_id": run_id}}
@@ -151,6 +164,12 @@ async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
         ):
             if mode == "updates":
                 for node in payload:
+                    cooking = _COOKING_STATE_BY_NODE.get(node)
+                    if cooking is not None:
+                        await sse_bus.publish(
+                            run_id, {"type": "cooking_state", "node": node, **cooking}
+                        )
+                    # Keep node event for back-compat / debugging during the transition.
                     await sse_bus.publish(
                         run_id, {"type": "node", "node": node, "status": "done"}
                     )
@@ -175,8 +194,11 @@ async def _drive(*, graph: Any, run_id: str, initial: dict[str, Any]) -> None:
                     )
                     error_emitted = True
                     await runs_repo().set_status(run_id, "failed")
-        if not awaiting_hitl_emitted:
-            await sse_bus.publish(run_id, {"type": "done"})
+        if not awaiting_hitl_emitted and not error_emitted:
+            if initial.get("graph_type") == "cook_or_order":
+                await sse_bus.publish(run_id, {"type": "ready"})
+            else:
+                await sse_bus.publish(run_id, {"type": "done"})
     except Exception as e:  # noqa: BLE001 — surface any graph error to the SSE stream
         await sse_bus.publish(run_id, {"type": "error", "message": str(e)})
         await sse_bus.publish(run_id, {"type": "done"})
