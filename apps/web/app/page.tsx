@@ -1,7 +1,12 @@
 import { SignInButton, SignUpButton } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export default function Landing() {
+export default async function Landing() {
+  const { userId } = await auth();
+  if (userId) redirect("/dashboard");
+
   return (
     <main className="container mx-auto py-24 max-w-2xl text-center space-y-6">
       <h1 className="text-5xl font-bold">Macro-Orchestrator</h1>
@@ -11,10 +16,10 @@ export default function Landing() {
         Instamart cart.
       </p>
       <div className="flex justify-center gap-3">
-        <SignUpButton>
+        <SignUpButton mode="modal">
           <Button size="lg">Sign up</Button>
         </SignUpButton>
-        <SignInButton>
+        <SignInButton mode="modal">
           <Button size="lg" variant="outline">
             Sign in
           </Button>
