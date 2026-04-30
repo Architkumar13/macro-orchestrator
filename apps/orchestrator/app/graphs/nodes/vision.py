@@ -12,4 +12,4 @@ class VisionNode:
     async def __call__(self, state: OrchestratorState) -> OrchestratorState:
         image_bytes = state["image_bytes"]
         dish_name, ingredients = await self._llm.identify_dish_and_ingredients(image_bytes)
-        return {**state, "dish_name": dish_name, "ingredients": ingredients}
+        return {"dish_name": dish_name, "ingredients": ingredients}

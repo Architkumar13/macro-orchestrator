@@ -84,7 +84,7 @@ class RecipeGenerator:
         dish = state["dish_name"]
         cached = await self._cache.get(dish)
         if cached is not None:
-            return {**state, "recipes": cached.variations}
+            return {"recipes": cached.variations}
         raw = await self._llm.chat_json(
             system=_SYSTEM_PROMPT,
             user=f"Generate recipe variations for: {dish}",
@@ -92,4 +92,4 @@ class RecipeGenerator:
         )
         bundle = RecipeBundle(**raw)
         await self._cache.set(dish, bundle)
-        return {**state, "recipes": bundle.variations}
+        return {"recipes": bundle.variations}

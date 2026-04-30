@@ -34,4 +34,4 @@ class RestaurantFinder:
                         item=match,
                     )
                 )
-        return {**state, "order_candidates": candidates}
+        return {"order_candidates": candidates}
