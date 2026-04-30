@@ -5,17 +5,22 @@ from app.mcp.client import MCPCommerceClient
 
 class MealFetcher:
     def __init__(
-        self, *, mcp: MCPCommerceClient, max_restaurants: int = 3
+        self,
+        *,
+        mcp: MCPCommerceClient,
+        max_restaurants: int = 3,
+        query: str = "protein",
     ) -> None:
         self._mcp = mcp
         self._n = max_restaurants
+        self._query = query
 
     async def __call__(self, state: OrchestratorState) -> OrchestratorState:
-        # NB: query is a substring match against name/cuisine/descriptions in
-        # the mock fixture. "high protein" matches nothing; "protein" matches
-        # the fitness-oriented places we actually want here.
+        # NB: the MCP fixture treats `query` as a substring match against
+        # name/cuisine/description. The default "protein" matches our fitness-
+        # oriented mock places; override `query` for image-flow runs.
         restaurants = await self._mcp.search_restaurants(
-            location="Vashi, Navi Mumbai", query="protein"
+            location="Vashi, Navi Mumbai", query=self._query
         )
         candidates: list[MealCandidate] = []
         for r in restaurants[: self._n]:
