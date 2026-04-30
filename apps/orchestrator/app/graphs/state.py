@@ -14,6 +14,7 @@ class OrchestratorState(TypedDict, total=False):
     # identity
     run_id: str
     user_id: str
+    clerk_jwt: str
     graph_type: Literal["daily_sync", "image_to_cart"]
 
     # daily_sync
