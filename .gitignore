@@ -36,3 +36,11 @@ htmlcov/
 # playwright
 test-results/
 playwright-report/
+
+# claude-flow / ruflo (runtime + local-only state)
+.claude/settings.local.json
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+.claude-flow/neural/
+CLAUDE.md.pre-flow.bak
