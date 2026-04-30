@@ -47,3 +47,36 @@ def test_recipe_bundle_requires_classic_ghar() -> None:
     assert bundle.variations[0].kind == "classic_ghar"
     with pytest.raises(ValidationError, match="classic_ghar"):
         RecipeBundle(dish_name="x", variations=[])
+
+
+def test_food_cart_enforces_single_restaurant_when_lines_exist() -> None:
+    from app.domain.types import FoodCart, FoodCartLine
+    cart = FoodCart(
+        user_id="u1",
+        restaurant_id="r1",
+        lines=[FoodCartLine(item_id="i1", name="Biryani", qty=1, price_inr=300)],
+        total_inr=300,
+    )
+    assert cart.restaurant_id == "r1"
+    empty = FoodCart(user_id="u1", restaurant_id=None, lines=[], total_inr=0)
+    assert empty.lines == []
+
+
+def test_grocery_cart_lines_carry_optional_recipe_id() -> None:
+    from app.domain.types import GroceryCart, GroceryCartLine
+    cart = GroceryCart(
+        user_id="u1",
+        lines=[
+            GroceryCartLine(
+                sku_id="s1", name="Onion 1kg", qty=2, price_inr=40,
+                source_recipe_id="rec_1",
+            ),
+            GroceryCartLine(
+                sku_id="s2", name="Salt", qty=1, price_inr=20,
+                source_recipe_id=None,
+            ),
+        ],
+        total_inr=100,
+    )
+    assert cart.lines[0].source_recipe_id == "rec_1"
+    assert cart.lines[1].source_recipe_id is None

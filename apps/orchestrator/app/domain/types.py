@@ -163,3 +163,31 @@ class RecipeBundle(BaseModel):
         if not any(r.kind == "classic_ghar" for r in v):
             raise ValueError("RecipeBundle must include a classic_ghar variation")
         return v
+
+
+class FoodCartLine(BaseModel):
+    item_id: str
+    name: str
+    qty: int
+    price_inr: float
+
+
+class FoodCart(BaseModel):
+    user_id: str
+    restaurant_id: str | None
+    lines: list[FoodCartLine]
+    total_inr: float
+
+
+class GroceryCartLine(BaseModel):
+    sku_id: str
+    name: str
+    qty: int
+    price_inr: float
+    source_recipe_id: str | None = None
+
+
+class GroceryCart(BaseModel):
+    user_id: str
+    lines: list[GroceryCartLine]
+    total_inr: float
