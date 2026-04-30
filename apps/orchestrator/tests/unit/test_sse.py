@@ -46,3 +46,40 @@ async def test_unsubscribe_user_removes_queue() -> None:
     await bus.publish_user("u1", {"type": "x"})
     with pytest.raises(asyncio.TimeoutError):
         await asyncio.wait_for(q.get(), timeout=0.1)
+
+
+# ── run-channel tests (restored from 62f479a; T15 implementer accidentally deleted) ──
+
+
+@pytest.mark.asyncio
+async def test_publish_to_subscriber() -> None:
+    bus = SSEBus()
+    sub = bus.subscribe("run1")
+    await bus.publish("run1", {"type": "node", "node": "Assessor"})
+    payload = json.loads(await asyncio.wait_for(sub.get(), 1))
+    assert payload["node"] == "Assessor"
+
+
+@pytest.mark.asyncio
+async def test_stream_terminates_on_done() -> None:
+    bus = SSEBus()
+
+    async def producer() -> None:
+        await asyncio.sleep(0.01)
+        await bus.publish("run2", {"type": "node", "node": "A"})
+        await bus.publish("run2", {"type": "done"})
+
+    asyncio.create_task(producer())
+    events = [e async for e in bus.stream("run2")]
+    assert len(events) == 2
+
+
+@pytest.mark.asyncio
+async def test_slow_subscriber_dropped_when_queue_full() -> None:
+    bus = SSEBus()
+    sub = bus.subscribe("run3")
+    # Publish past capacity (128) without draining; the slow subscriber gets evicted.
+    for _ in range(130):
+        await bus.publish("run3", {"type": "node", "node": "spam"})
+    assert "run3" not in bus._queues
+    assert sub.full()
