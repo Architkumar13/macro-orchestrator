@@ -6,6 +6,7 @@ from app.domain.types import (
     MacroSummary,
     MealCandidate,
     ProposedCartItem,
+    RecipeVariation,
 )
 
 
@@ -28,6 +29,11 @@ class OrchestratorState(TypedDict, total=False):
     image_bytes: bytes
     extracted_ingredients: list[IngredientItem]
     matched_skus: list[ProposedCartItem]
+
+    # cook_or_order results
+    dish_name: str
+    recipes: list[RecipeVariation]
+    order_candidates: list[MealCandidate]
 
     # shared tail
     proposed_order_id: str | None
