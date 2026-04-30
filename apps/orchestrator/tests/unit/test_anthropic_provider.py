@@ -25,7 +25,7 @@ async def test_extract_ingredients_parses_tool_use_response() -> None:
     fake_client = MagicMock(messages=fake_messages)
 
     provider = AnthropicProvider(api_key="test", client=fake_client)
-    result = await provider.extract_ingredients(b"fake-image-bytes")
+    result = await provider.extract_ingredients(b"\x89PNG\r\n\x1a\nfake")
     assert len(result) == 3
     assert result[0].name == "chicken breast"
     assert result[0].qty_text == "500g"
@@ -40,7 +40,7 @@ async def test_extract_ingredients_returns_empty_on_no_tool_use_block() -> None:
     fake_client = MagicMock(messages=fake_messages)
 
     provider = AnthropicProvider(api_key="test", client=fake_client)
-    result = await provider.extract_ingredients(b"fake-image-bytes")
+    result = await provider.extract_ingredients(b"\x89PNG\r\n\x1a\nfake")
     assert result == []
 
 
@@ -87,4 +87,4 @@ async def test_extract_ingredients_ignores_wrong_tool_name() -> None:
     fake_client = MagicMock(messages=fake_messages)
 
     provider = AnthropicProvider(api_key="test", client=fake_client)
-    assert await provider.extract_ingredients(b"x") == []
+    assert await provider.extract_ingredients(b"\x89PNG\r\n\x1a\nx") == []
